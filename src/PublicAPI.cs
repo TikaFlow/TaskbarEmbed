@@ -1,20 +1,7 @@
 namespace TaskbarEmbed;
 
 /// <summary>
-/// 任务栏项目中每个显示项的颜色状态
-/// </summary>
-public enum TaskbarItemColor
-{
-    /// <summary>正常（绿色）</summary>
-    Normal = 0,
-    /// <summary>警告（黄色）</summary>
-    Warning = 1,
-    /// <summary>严重（红色）</summary>
-    Critical = 2,
-}
-
-/// <summary>
-/// 任务栏中显示的一个数据项：标签 + 数值
+/// 任务栏中显示的一个数据项：标签 + 数值 + 自定义颜色
 /// </summary>
 public class TaskbarItem
 {
@@ -24,11 +11,23 @@ public class TaskbarItem
     /// <summary>数值文字（右侧显示）</summary>
     public string? Value { get; set; }
 
-    /// <summary>数值颜色状态</summary>
-    public TaskbarItemColor ColorState { get; set; } = TaskbarItemColor.Normal;
+    /// <summary>
+    /// 数值颜色 — "auto"、色名（红/橙/黄/绿/青/蓝/紫/黑/白）或 #hex；null → 跟随主题
+    /// </summary>
+    public string? Color { get; set; }
 
-    /// <summary>是否隐藏标签（仅显示 Value，左对齐）</summary>
-    public bool HideLabel { get; set; }
+    /// <summary>是否显示标签（false 时仅显示 Value，左对齐）</summary>
+    public bool ShowLabel { get; set; } = true;
+
+    /// <summary>
+    /// 常规模式下标签与值的间距（null = 使用全局 InnerSpacing，需同时设置 GapRegular + GapLarge）
+    /// </summary>
+    public int? GapRegular { get; set; }
+
+    /// <summary>
+    /// 大字模式下标签与值的间距（需 >= GapRegular > 0，与 GapRegular 同时设置才生效）
+    /// </summary>
+    public int? GapLarge { get; set; }
 }
 
 /// <summary>
@@ -75,7 +74,7 @@ public class TaskbarFontConfig
     /// <summary>项间距（px）</summary>
     public int ItemSpacing { get; set; } = 6;
 
-    /// <summary>标签与数值间距（px）</summary>
+    /// <summary>标签与数值间距（px，全局默认值，可被 item 级 GapRegular/GapLarge 覆盖）</summary>
     public int InnerSpacing { get; set; } = 6;
 
     /// <summary>垂直内边距（px）</summary>
@@ -90,25 +89,18 @@ public class TaskbarColorConfig
     /// <summary>背景色（null = 自动跟随系统主题）</summary>
     public string? BackgroundHex { get; set; }
 
-    /// <summary>标签文字色（null = 自动）</summary>
-    public string? LabelHex { get; set; }
-
-    /// <summary>正常值文字色（null = 自动）</summary>
-    public string? ValueNormalHex { get; set; }
-
-    /// <summary>警告值文字色（null = 自动）</summary>
-    public string? ValueWarningHex { get; set; }
-
-    /// <summary>严重值文字色（null = 自动）</summary>
-    public string? ValueCriticalHex { get; set; }
+    /// <summary>
+    /// 标签文字色 — "auto"、色名 或 #hex；auto → 浅色主题黑(#272822)、深色主题白(#FDFFF1)
+    /// </summary>
+    public string? LabelColor { get; set; } = "auto";
 }
 
-/// <summary>显示模式：单行（所有项排在一行） / 双行（奇偶项分上下两行）</summary>
+/// <summary>显示模式：单行（所有项排在一行） / 双行</summary>
 public enum TaskbarDisplayMode
 {
     /// <summary>单行模式：所有项排在一行</summary>
     SingleLine,
-    /// <summary>双行模式：自动平衡分割为上下两行</summary>
+    /// <summary>双行模式</summary>
     DualLine,
 }
 
@@ -140,6 +132,9 @@ public class TaskbarEmbedOptions
 
     /// <summary>是否启用大字模式（字号 10 + 加粗，默认关闭）</summary>
     public bool LargeMode { get; set; } = false;
+
+    /// <summary>是否启用垂直排列（双行模式下：奇偶项分上下行且列宽对齐，默认开启）</summary>
+    public bool VerticalArrange { get; set; } = true;
 
     /// <summary>字体配置</summary>
     public TaskbarFontConfig? Font { get; set; }

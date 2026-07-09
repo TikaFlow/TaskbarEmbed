@@ -158,6 +158,20 @@ public class TaskbarEmbedder : IDisposable
         }
     }
 
+    /// <summary>
+    /// 是否启用垂直排列（双行模式下奇偶分列+列宽对齐，默认开启）
+    /// </summary>
+    public bool VerticalArrange
+    {
+        get => _options.VerticalArrange;
+        set
+        {
+            if (_options.VerticalArrange == value) return;
+            _options.VerticalArrange = value;
+            if (IsEmbedded) _form.ForceTick();
+        }
+    }
+
     // ────────────── 事件 ──────────────
 
     /// <summary>右键菜单事件——订阅以添加自定义菜单项</summary>

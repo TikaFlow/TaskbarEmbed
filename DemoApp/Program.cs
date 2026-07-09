@@ -5,32 +5,31 @@ namespace DemoApp;
 
 internal static class Program
 {
-    private static readonly Random _rnd = new();
     private static TaskbarEmbedder? _embed;
     private static SynchronizationContext? _uiCtx;
     private static bool _running = true;
-    private static string _dataLine = "等待数据...";
     private static string _feedback = "";
     private static DateTime _feedbackTime;
     private static int _refreshCount;
     private static string _lastOutput = "";
+
+    // 颜色轮询（7 色循环）
+    private static readonly string[] _colorCycle = { "红", "橙", "黄", "绿", "青", "蓝", "紫" };
+    private static int _colorIndex;
 
     [STAThread]
     static void Main()
     {
         Console.OutputEncoding = System.Text.Encoding.UTF8;
         try { Console.CursorVisible = false; } catch { }
-        try { Console.Title = "TaskbarEmbed 测试工具"; } catch { }
+        try { Console.Title = "TaskbarEmbed 演示"; } catch { }
 
         ApplicationConfiguration.Initialize();
         _uiCtx = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
 
         new Thread(InputLoop) { IsBackground = true }.Start();
 
-        // 默认嵌入
         DoUi(CmdEmbed);
-
-        // 首次渲染
         DoUi(Render);
 
         Application.Run();
@@ -49,15 +48,17 @@ internal static class Program
 
             switch (Console.ReadKey(true).Key)
             {
-                case ConsoleKey.E:   DoUi(CmdEmbed); break;           // E = 嵌入
-                case ConsoleKey.R:   DoUi(CmdRemove); break;          // R = 移除
-                case ConsoleKey.F:   DoUi(CmdRefresh); break;         // F = 强制刷新
+                case ConsoleKey.E:   DoUi(CmdEmbed); break;
+                case ConsoleKey.R:   DoUi(CmdRemove); break;
+                case ConsoleKey.F:   DoUi(CmdRefresh); break;
                 case ConsoleKey.P:   DoUi(() => CmdToggle("鼠标穿透",   e => e.ClickThrough = !e.ClickThrough)); break;
                 case ConsoleKey.L:   DoUi(() => CmdToggle("靠左对齐",   e => e.AlignLeft = !e.AlignLeft)); break;
                 case ConsoleKey.T:   DoUi(() => CmdToggle("悬浮浮窗",   e => e.TooltipEnabled = !e.TooltipEnabled)); break;
-                case ConsoleKey.D:   DoUi(CmdToggleDisplayMode); break; // D = 双行切换
+                case ConsoleKey.D:   DoUi(CmdToggleDisplayMode); break;
                 case ConsoleKey.B:   DoUi(() => CmdToggle("大字模式",   e => e.LargeMode = !e.LargeMode)); break;
-                case ConsoleKey.C:   DoUi(CmdShowMenu); break;        // C = 右键菜单
+                case ConsoleKey.V:   DoUi(CmdVerticalArrange); break;
+                case ConsoleKey.X:   DoUi(CmdCycleColor); break;
+                case ConsoleKey.C:   DoUi(CmdShowMenu); break;
                 case ConsoleKey.Q:   _running = false; DoUi(() => Application.Exit()); break;
                 default:             DoUi(() => Feedback("未知按键")); break;
             }
@@ -94,10 +95,12 @@ internal static class Program
                 e.Items.Insert(0, new TaskbarMenuItem { Text = "任务管理器",
                     Click = (_, _) => Process.Start("taskmgr") });
                 e.Items.Insert(1, new TaskbarMenuItem { IsSeparator = true });
-                e.Items.Add(new TaskbarMenuItem { Text = "统计信息",
-                    Click = (_, _) => Feedback("已打开统计") });
             };
-            _embed.DoubleClicked += (_, _) => { Feedback("双击触发 → 打开任务管理器"); Process.Start("taskmgr"); };
+            _embed.DoubleClicked += (_, _) =>
+            {
+                Feedback("双击触发 → 打开任务管理器");
+                Process.Start("taskmgr");
+            };
 
             Feedback($"✅ 嵌入成功 (PID: {Environment.ProcessId})");
         }
@@ -120,8 +123,7 @@ internal static class Program
         if (_embed == null) { Feedback("尚未嵌入"); return; }
         _refreshCount++;
         _embed.ForceRefresh();
-        // 数据源中通过后缀体现刷新
-        Feedback($"已强制刷新 #{_refreshCount} ✅");
+        Feedback($"已强制刷新 #{_refreshCount}");
     }
 
     private static void CmdToggle(string name, Action<TaskbarEmbedder> toggle)
@@ -130,7 +132,7 @@ internal static class Program
 
         if (name == "靠左对齐" && !TaskbarEmbedder.IsWin11)
         {
-            Feedback("❌ 靠左对齐仅支持 Windows 11，当前系统为 Win10 已自动禁用");
+            Feedback("❌ 靠左对齐仅支持 Windows 11");
             return;
         }
 
@@ -150,7 +152,6 @@ internal static class Program
     {
         if (_embed == null) { Feedback("尚未嵌入"); return; }
 
-        // 通过重新 Create 来切换模式（当前库不支持运行时切换 DisplayMode）
         var provider = GetDataItems;
         var tip = GetTooltipGroups;
         var oldOptions = new TaskbarEmbedOptions
@@ -161,9 +162,9 @@ internal static class Program
             TooltipEnabled = _embed.TooltipEnabled,
             DisplayMode = _embed.DisplayMode == TaskbarDisplayMode.DualLine
                 ? TaskbarDisplayMode.SingleLine : TaskbarDisplayMode.DualLine,
+            VerticalArrange = _embed.VerticalArrange,
         };
 
-        // Dispose 旧的，创建新的
         _embed.Dispose();
         _embed = TaskbarEmbedder.Create(provider, oldOptions, tip);
         _embed.BuildContextMenu += (s, e) =>
@@ -172,9 +173,26 @@ internal static class Program
                 Click = (_, _) => Process.Start("taskmgr") });
             e.Items.Insert(1, new TaskbarMenuItem { IsSeparator = true });
         };
-        _embed.DoubleClicked += (_, _) => { Feedback("双击触发 → 打开任务管理器"); Process.Start("taskmgr"); };
+        _embed.DoubleClicked += (_, _) =>
+        {
+            Feedback("双击触发 → 打开任务管理器");
+            Process.Start("taskmgr");
+        };
 
         Feedback($"显示模式 → {oldOptions.DisplayMode}");
+    }
+
+    private static void CmdVerticalArrange()
+    {
+        if (_embed == null) { Feedback("尚未嵌入"); return; }
+        _embed.VerticalArrange = !_embed.VerticalArrange;
+        Feedback($"垂直排列 → {(_embed.VerticalArrange ? "开" : "关")}");
+    }
+
+    private static void CmdCycleColor()
+    {
+        _colorIndex = (_colorIndex + 1) % _colorCycle.Length;
+        Feedback($"温度颜色 → {_colorCycle[_colorIndex]}");
     }
 
     private static void CmdShowMenu()
@@ -186,21 +204,15 @@ internal static class Program
 
     private static List<TaskbarItem> GetDataItems()
     {
-        int cpu = _rnd.Next(5, 95);
-        int mem = _rnd.Next(30, 95);
-        int net = _rnd.Next(1, 500);
-
-        string tag = _refreshCount > 0 ? $"#{_refreshCount}" : "";
-        _dataLine = $"CPU: {cpu}%    MEM: {mem}%    NET: {net} MB/s    {DateTime.Now:HH:mm:ss}  {tag}";
-
         return new()
         {
-            new() { Label = "CPU", Value = $"{cpu}%",
-                ColorState = cpu > 80 ? TaskbarItemColor.Critical : cpu > 60 ? TaskbarItemColor.Warning : TaskbarItemColor.Normal },
-            new() { Label = "MEM", Value = $"{mem}%",
-                ColorState = mem > 85 ? TaskbarItemColor.Warning : TaskbarItemColor.Normal },
-            new() { Label = "NET", Value = $"{net} MB/s {tag}".TrimEnd() },
-            new() { Label = "↑ 25∕12 MB/s", Value = "", HideLabel = true },
+            new() { Label = "CPU",  Value = "7 %" },
+            new() { Label = "温度", Value = "92 °C",    Color = _colorCycle[_colorIndex] },
+            new() { Label = "内存", Value = "7.8 / 16 GB" },
+            new() { Label = "网速", Value = "1.2 Gbps" },
+            new() { Label = "↑ 25 MB/s ↓ 12 MB/s", ShowLabel = false },
+            new() { Label = "运行", Value = "12h 34m" },
+            new() { Label = "刷新", Value = $"#{_refreshCount}" },
         };
     }
 
@@ -210,11 +222,10 @@ internal static class Program
         {
             new()
             {
-                Name = "系统",
                 Items = new()
                 {
-                    new() { Label = "CPU 频率", Value = $"{_rnd.Next(2,5)}.{_rnd.Next(0,9)} GHz" },
-                    new() { Label = "进程数", Value = $"{_rnd.Next(150, 350)}" },
+                    new() { Label = "CPU",  Value = "Ryzen 7" },
+                    new() { Label = "内存", Value = "16 GB DDR4" },
                 },
             },
         };
@@ -226,30 +237,39 @@ internal static class Program
     {
         var sb = new System.Text.StringBuilder();
         bool ok = _embed is { IsEmbedded: true };
-        var mode = ok ? _embed!.DisplayMode : TaskbarDisplayMode.DualLine;
+        var embed = _embed; // 局部副本，消除可空警告
+        var mode = embed != null ? embed.DisplayMode : TaskbarDisplayMode.DualLine;
+        bool clickThru = embed?.ClickThrough ?? false;
+        bool alignLeft = embed?.AlignLeft ?? false;
+        bool tooltip = embed?.TooltipEnabled ?? false;
+        bool large = embed?.LargeMode ?? false;
+        bool vert = embed?.VerticalArrange ?? false;
 
-        sb.AppendLine("TaskbarEmbed 测试工具");
-        sb.AppendLine(new string('─', 46));
+        sb.AppendLine("TaskbarEmbed 演示");
+        sb.AppendLine(new string('─', 52));
         sb.AppendLine($"  状态: {(ok ? "✅ 已嵌入" : "⏸ 未启动")}    显示: {mode}");
+        sb.AppendLine($"  大字: {(ok ? (large ? "开" : "关") : "-")}    垂直: {(ok ? (vert ? "开" : "关") : "-")}    穿透: {(ok ? (clickThru ? "开" : "关") : "-")}");
         sb.AppendLine();
-        sb.AppendLine($"  {_dataLine}");
+        sb.AppendLine("  操作:");
+        sb.AppendLine("    [E] 嵌入");
+        sb.AppendLine("    [R] 移除");
+        sb.AppendLine($"    [F] 强制刷新  (#{_refreshCount})");
+        sb.AppendLine($"    [P] 鼠标穿透  ({(clickThru ? "开" : "关")})");
+        sb.AppendLine($"    [L] 靠左对齐  ({(alignLeft ? "开" : "关")})  仅 Win11");
+        sb.AppendLine($"    [T] 悬浮浮窗  ({(tooltip ? "开" : "关")})");
+        sb.AppendLine($"    [B] 大字模式  ({(large ? "开" : "关")})");
+        sb.AppendLine($"    [V] 垂直排列  ({(vert ? "开" : "关")})");
+        sb.AppendLine($"    [D] 显示切换  ({mode})");
+        sb.AppendLine("    [X] 颜色轮询");
+        sb.AppendLine("    [C] 右键菜单");
+        sb.AppendLine("    [Q] 退出");
         sb.AppendLine();
-        sb.AppendLine("  按键操作:");
-        sb.AppendLine("\t[E] 嵌入任务栏");
-        sb.AppendLine("\t[R] 移除");
-        sb.AppendLine($"\t[P] 鼠标穿透  {(ok ? (_embed!.ClickThrough ? "[开]" : "[关]") : "")}");
-        sb.AppendLine($"\t[L] 靠左对齐  {(ok ? (_embed!.AlignLeft ? "[开]" : "[关]") : "")}  仅 Win11");
-        sb.AppendLine($"\t[T] 悬浮浮窗  {(ok ? (_embed!.TooltipEnabled ? "[开]" : "[关]") : "")}");
-        sb.AppendLine($"\t[B] 大字模式  {(ok ? (_embed!.LargeMode ? "开" : "关") : "")}  字号10+加粗");
-		sb.AppendLine($"\t[D] 显示切换  [{mode}]  单行/双行");
-        sb.AppendLine($"\t[F] 强制刷新  (#{_refreshCount})");
-        sb.AppendLine($"\t[C] 右键菜单  在窗口上右键查看");
-        sb.AppendLine($"\t[Q] 退出");
+        sb.AppendLine($"  温度颜色: {_colorCycle[_colorIndex]}   双击→任务管理器");
 
         if (!string.IsNullOrEmpty(_feedback) && DateTime.Now - _feedbackTime < TimeSpan.FromSeconds(3))
         {
             sb.AppendLine();
-            sb.AppendLine($"  > {_feedback}");
+            sb.Append($"  > {_feedback}");
         }
 
         return sb.ToString();

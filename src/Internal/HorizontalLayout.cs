@@ -2,18 +2,18 @@ namespace TaskbarEmbed.Internal;
 
 /// <summary>
 /// 任务栏布局引擎——将 TaskbarItem 列表计算为带有 Bounds 的 RenderedItem 列表
-/// 支持单行（所有项排一行）和双行（奇偶项分上下行）两种模式
+/// 支持单行、双行平衡分割、双行垂直排列（奇偶分列+列宽对齐）三种模式
 /// </summary>
 internal class HorizontalLayout
 {
     private readonly TaskbarFontConfig _fontConfig;
-    private readonly int _padding;
+    private readonly int _defaultGap;
     private readonly float _dpiScale;
 
     public HorizontalLayout(TaskbarFontConfig fontConfig)
     {
         _fontConfig = fontConfig;
-        _padding = fontConfig.InnerSpacing;
+        _defaultGap = fontConfig.InnerSpacing;
         using var g = Graphics.FromHwnd(IntPtr.Zero);
         _dpiScale = g.DpiX / 96f;
     }
@@ -25,11 +25,56 @@ internal class HorizontalLayout
     /// </summary>
     public (List<RenderedItem> RenderedItems, int PanelWidth) Build(
         List<TaskbarItem> items, int taskbarHeight = 32,
-        TaskbarDisplayMode mode = TaskbarDisplayMode.DualLine, int maxWidth = 0)
+        TaskbarDisplayMode mode = TaskbarDisplayMode.DualLine, int maxWidth = 0,
+        bool verticalArrange = true)
     {
+        // 过滤无渲染内容的项（ShowLabel=false 且 Value 为空，或标签和数值都为空）
+        items = items.Where(HasRenderableContent).ToList();
+
         return mode == TaskbarDisplayMode.SingleLine
             ? BuildSingleLine(items, taskbarHeight, maxWidth)
-            : BuildDualLine(items, taskbarHeight, maxWidth);
+            : verticalArrange
+                ? BuildDualLineVA(items, taskbarHeight, maxWidth)
+                : BuildDualLineBalanced(items, taskbarHeight, maxWidth);
+    }
+
+    // ───────────────── 工具方法 ─────────────────
+
+    /// <summary>判断 item 是否有可渲染的内容</summary>
+    private static bool HasRenderableContent(TaskbarItem item)
+    {
+        bool hasLabel = item.ShowLabel && !string.IsNullOrEmpty(item.Label) && item.Label != " ";
+        bool hasValue = !string.IsNullOrEmpty(item.Value);
+        return hasLabel || hasValue;
+    }
+
+    /// <summary>获取 item 的有效间距（优先 per-item 配置，否则全局默认）</summary>
+    private int GetEffectiveGap(TaskbarItem item)
+    {
+        bool isLarge = _fontConfig.Size >= 10 && _fontConfig.Bold;
+        if (item.GapRegular.HasValue && item.GapLarge.HasValue
+            && item.GapRegular.Value > 0 && item.GapLarge.Value >= item.GapRegular.Value)
+        {
+            return isLarge ? item.GapLarge.Value : item.GapRegular.Value;
+        }
+        return _defaultGap;
+    }
+
+    private int MeasureItemWidth(TaskbarItem item, Font font, int gap)
+    {
+        bool showLabel = item.ShowLabel && !string.IsNullOrEmpty(item.Label) && item.Label != " ";
+        string label = showLabel ? item.Label! : "";
+        string value = item.Value ?? "";
+        int w = 0;
+        int pad = S(gap);
+
+        if (showLabel && !string.IsNullOrEmpty(label))
+            w += TextRenderer.MeasureText(label, font, Size.Empty, TextFormatFlags.NoPadding).Width + pad;
+
+        if (!string.IsNullOrEmpty(value))
+            w += TextRenderer.MeasureText(value, font, Size.Empty, TextFormatFlags.NoPadding).Width;
+
+        return w + S(4);
     }
 
     // ═══════════════════ 单行模式 ═══════════════════
@@ -52,7 +97,8 @@ internal class HorizontalLayout
         {
             for (int i = 0; i < items.Count; i++)
             {
-                int w = MeasureItemWidth(items[i], font);
+                int gap = GetEffectiveGap(items[i]);
+                int w = MeasureItemWidth(items[i], font, gap);
                 widths[i] = w;
                 totalWidth += w + (i < items.Count - 1 ? S(_fontConfig.ItemSpacing) : 0);
             }
@@ -77,7 +123,8 @@ internal class HorizontalLayout
             {
                 Label = items[i].Label,
                 Value = items[i].Value,
-                ColorState = (int)items[i].ColorState,
+                Color = items[i].Color,
+                ShowLabel = items[i].ShowLabel,
                 Bounds = new Rectangle(x, S(padV), widths[i], rowH),
             });
             x += widths[i] + S(_fontConfig.ItemSpacing);
@@ -86,19 +133,15 @@ internal class HorizontalLayout
         return (rendered, totalWidth);
     }
 
-    // ═══════════════════ 双行模式 ═══════════════════
+    // ═══════════════════ 双行·平衡分割 ═══════════════════
 
-    private (List<RenderedItem> RenderedItems, int PanelWidth) BuildDualLine(
+    private (List<RenderedItem> RenderedItems, int PanelWidth) BuildDualLineBalanced(
         List<TaskbarItem> items, int taskbarHeight, int maxWidth)
     {
         var rendered = new List<RenderedItem>(items.Count);
         if (items.Count == 0) return (rendered, 0);
 
         var font = TaskbarRenderer.GetFont(_fontConfig.Family, _fontConfig.Size, _fontConfig.Bold);
-        // 双行布局
-        //   上行: Y = vOff, H = halfH - vOff
-        //   下行: Y = halfH + 2, H = halfH - 2
-        //   vOff 在大字模式为 3px，常规模式为 4px
         int vOff = S(_fontConfig.VerticalPadding);
         int halfH = taskbarHeight / 2;
         int rowH = halfH;
@@ -107,11 +150,12 @@ internal class HorizontalLayout
         int n = items.Count;
         var w = new int[n];
         using (font)
-            for (int i = 0; i < n; i++) w[i] = MeasureItemWidth(items[i], font);
+            for (int i = 0; i < n; i++)
+                w[i] = MeasureItemWidth(items[i], font, GetEffectiveGap(items[i]));
 
         // 找到最佳分割点：让两行总宽度差异最小
         int bestSplit = 0, bestDiff = int.MaxValue;
-        for (int split = 1; split < n; split++) // 第 split 个元素之后切分
+        for (int split = 1; split < n; split++)
         {
             int left = 0, right = 0;
             for (int i = 0; i < split; i++) left += w[i];
@@ -138,27 +182,29 @@ internal class HorizontalLayout
             panelWidth = maxWidth;
         }
 
-        // 布局：上行
+        // 布局：上半部分
         int x = 0;
         for (int i = 0; i < bestSplit; i++)
         {
             rendered.Add(new RenderedItem
             {
                 Label = items[i].Label, Value = items[i].Value,
-                ColorState = (int)items[i].ColorState,
+                Color = items[i].Color,
+                ShowLabel = items[i].ShowLabel,
                 Bounds = new Rectangle(x, vOff, w[i], rowH - vOff),
             });
             x += w[i] + spacing;
         }
 
-        // 布局：下行
+        // 布局：下半部分
         x = 0;
         for (int i = bestSplit; i < n; i++)
         {
             rendered.Add(new RenderedItem
             {
                 Label = items[i].Label, Value = items[i].Value,
-                ColorState = (int)items[i].ColorState,
+                Color = items[i].Color,
+                ShowLabel = items[i].ShowLabel,
                 Bounds = new Rectangle(x, rowH + S(2), w[i], rowH - S(2)),
             });
             x += w[i] + spacing;
@@ -167,19 +213,93 @@ internal class HorizontalLayout
         return (rendered, panelWidth);
     }
 
-    private int MeasureItemWidth(TaskbarItem item, Font font)
+    // ═══════════════════ 双行·垂直排列 ═══════════════════
+
+    private (List<RenderedItem> RenderedItems, int PanelWidth) BuildDualLineVA(
+        List<TaskbarItem> items, int taskbarHeight, int maxWidth)
     {
-        string label = (!string.IsNullOrEmpty(item.Label) && item.Label != " ") ? item.Label : "";
-        string value = item.Value ?? "";
-        int w = 0;
-        int pad = S(_padding);
+        var rendered = new List<RenderedItem>(items.Count);
+        if (items.Count == 0) return (rendered, 0);
 
-        if (!string.IsNullOrEmpty(label))
-            w += TextRenderer.MeasureText(label, font, Size.Empty, TextFormatFlags.NoPadding).Width + pad;
+        var font = TaskbarRenderer.GetFont(_fontConfig.Family, _fontConfig.Size, _fontConfig.Bold);
+        int vOff = S(_fontConfig.VerticalPadding);
+        int halfH = taskbarHeight / 2;
+        int rowH = halfH;
 
-        if (!string.IsNullOrEmpty(value))
-            w += TextRenderer.MeasureText(value, font, Size.Empty, TextFormatFlags.NoPadding).Width;
+        // 计算所有项的天然宽度
+        int n = items.Count;
+        var widths = new int[n];
+        using (font)
+            for (int i = 0; i < n; i++)
+                widths[i] = MeasureItemWidth(items[i], font, GetEffectiveGap(items[i]));
 
-        return w + S(4);
+        // 按列配对：(0,1), (2,3), (4,5)... 取每列最大宽度
+        int colCount = (n + 1) / 2; // 列数 = ceil(n/2)
+        var colWidths = new int[colCount];
+        for (int col = 0; col < colCount; col++)
+        {
+            int topIdx = col * 2;
+            int botIdx = col * 2 + 1;
+            int wTop = topIdx < n ? widths[topIdx] : 0;
+            int wBot = botIdx < n ? widths[botIdx] : 0;
+            colWidths[col] = Math.Max(wTop, wBot);
+        }
+
+        // 计算总宽度 + 等比缩小
+        int spacing = S(_fontConfig.ItemSpacing);
+        int panelWidth = 0;
+        for (int col = 0; col < colCount; col++)
+            panelWidth += colWidths[col] + (col < colCount - 1 ? spacing : 0);
+
+        if (maxWidth > 0 && panelWidth > maxWidth)
+        {
+            float scale = (float)maxWidth / panelWidth;
+            panelWidth = 0;
+            for (int col = 0; col < colCount; col++)
+            {
+                colWidths[col] = Math.Max(20, (int)(colWidths[col] * scale));
+                panelWidth += colWidths[col] + (col < colCount - 1 ? spacing : 0);
+            }
+        }
+
+        // 上行：偶数位 (0, 2, 4...)
+        int x = 0;
+        for (int col = 0; col < colCount; col++)
+        {
+            int idx = col * 2;
+            if (idx < n)
+            {
+                rendered.Add(new RenderedItem
+                {
+                    Label = items[idx].Label,
+                    Value = items[idx].Value,
+                    Color = items[idx].Color,
+                    ShowLabel = items[idx].ShowLabel,
+                    Bounds = new Rectangle(x, vOff, colWidths[col], rowH - vOff),
+                });
+            }
+            x += colWidths[col] + spacing;
+        }
+
+        // 下行：奇数位 (1, 3, 5...)
+        x = 0;
+        for (int col = 0; col < colCount; col++)
+        {
+            int idx = col * 2 + 1;
+            if (idx < n)
+            {
+                rendered.Add(new RenderedItem
+                {
+                    Label = items[idx].Label,
+                    Value = items[idx].Value,
+                    Color = items[idx].Color,
+                    ShowLabel = items[idx].ShowLabel,
+                    Bounds = new Rectangle(x, rowH + S(2), colWidths[col], rowH - S(2)),
+                });
+            }
+            x += colWidths[col] + spacing;
+        }
+
+        return (rendered, panelWidth);
     }
 }

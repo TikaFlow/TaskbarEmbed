@@ -225,14 +225,21 @@ internal class TaskbarForm : Form
         _items = nextItems;
         _bizHelper.UpdateTaskbarRect();
 
+        // 过滤无渲染内容的项（水平路径在 HorizontalLayout.Build 中也会过滤，
+        // 但垂直路径不经过 Build，需要在此统一过滤）
+        var hasContent = _items.Where(i =>
+            (i.ShowLabel && !string.IsNullOrEmpty(i.Label) && i.Label != " ")
+            || !string.IsNullOrEmpty(i.Value)).ToList();
+
         // 布局计算
         if (_bizHelper.IsVertical())
         {
-            var vertItems = _items.Select(i => new RenderedItem
+            var vertItems = hasContent.Select(i => new RenderedItem
             {
                 Label = i.Label,
                 Value = i.Value,
-                ColorState = (int)i.ColorState,
+                Color = i.Color,
+                ShowLabel = i.ShowLabel,
             }).ToList();
 
             _bizHelper.BuildVerticalLayout(vertItems);
@@ -242,10 +249,11 @@ internal class TaskbarForm : Form
         else
         {
             var layout = new HorizontalLayout(_options.Font ?? new TaskbarFontConfig());
-            var (rendered, panelWidth) = layout.Build(_items, _bizHelper.Height, _options.DisplayMode);
+            var (rendered, panelWidth) = layout.Build(hasContent, _bizHelper.Height, _options.DisplayMode,
+                verticalArrange: _options.VerticalArrange);
 
             // 签名检测
-            string sig = GetSignature(_items) + "_" + _bizHelper.Height;
+            string sig = GetSignature(hasContent) + "_" + _bizHelper.Height + "_" + _options.VerticalArrange;
             if (sig != _lastLayoutSignature)
             {
                 Width = panelWidth;
