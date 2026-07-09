@@ -20,7 +20,6 @@ internal class TaskbarForm : Form
     private readonly TaskbarTooltipHelper _tooltipHelper;
     private ContextMenuStrip? _currentMenu;
     private DateTime _lastFindHandleTime = DateTime.MinValue;
-    private string _lastLayoutSignature = "";
 
     private const int WM_RBUTTONDOWN = 0x0204;
     private const int WM_RBUTTONUP = 0x0205;
@@ -244,7 +243,6 @@ internal class TaskbarForm : Form
 
             _bizHelper.BuildVerticalLayout(vertItems);
             _renderedItems = vertItems;
-            _lastLayoutSignature = "vertical";
         }
         else
         {
@@ -252,14 +250,8 @@ internal class TaskbarForm : Form
             var (rendered, panelWidth) = layout.Build(hasContent, _bizHelper.Height, _options.DisplayMode,
                 verticalArrange: _options.VerticalArrange);
 
-            // 签名检测
-            string sig = GetSignature(hasContent) + "_" + _bizHelper.Height + "_" + _options.VerticalArrange;
-            if (sig != _lastLayoutSignature)
-            {
-                Width = panelWidth;
-                Height = _bizHelper.Height;
-                _lastLayoutSignature = sig;
-            }
+            Width = panelWidth;
+            Height = _bizHelper.Height;
 
             _renderedItems = rendered;
             _bizHelper.UpdatePlacement(Width);
@@ -299,16 +291,4 @@ internal class TaskbarForm : Form
         }
     }
 
-    private static string GetSignature(List<TaskbarItem> items)
-    {
-        var sb = new System.Text.StringBuilder();
-        foreach (var item in items)
-        {
-            sb.Append(item.Label);
-            sb.Append('|');
-            sb.Append(item.Value);
-            sb.Append(';');
-        }
-        return sb.ToString();
     }
-}
