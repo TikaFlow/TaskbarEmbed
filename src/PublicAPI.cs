@@ -95,6 +95,17 @@ public class TaskbarColorConfig
     public string? LabelColor { get; set; } = "auto";
 }
 
+/// <summary>刷新速率（Fast=500ms / Medium=1000ms / Slow=2000ms）</summary>
+public enum RefreshRate
+{
+    /// <summary>快（500ms）</summary>
+    Fast = 500,
+    /// <summary>中（1000ms）</summary>
+    Medium = 1000,
+    /// <summary>慢（2000ms）</summary>
+    Slow = 2000,
+}
+
 /// <summary>显示模式：单行（所有项排在一行） / 双行</summary>
 public enum TaskbarDisplayMode
 {
@@ -112,8 +123,8 @@ public class TaskbarEmbedOptions
     /// <summary>显示模式（默认双行）</summary>
     public TaskbarDisplayMode DisplayMode { get; set; } = TaskbarDisplayMode.DualLine;
 
-    /// <summary>刷新间隔（毫秒，默认 1000，建议不低于 500）</summary>
-    public int RefreshIntervalMs { get; set; } = 1000;
+    /// <summary>刷新速率（默认 Medium）</summary>
+    public RefreshRate RefreshRate { get; set; } = RefreshRate.Medium;
 
     /// <summary>是否启用鼠标穿透</summary>
     public bool ClickThrough { get; set; } = false;

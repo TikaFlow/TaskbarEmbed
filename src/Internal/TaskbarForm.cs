@@ -78,7 +78,7 @@ internal class TaskbarForm : Form
         _bizHelper.AttachToTaskbar();
         _winHelper.ApplyLayeredStyle(_bizHelper.TransparentKey, _options.ClickThrough);
 
-        _timer.Interval = Math.Max(_options.RefreshIntervalMs, 60);
+        _timer.Interval = (int)_options.RefreshRate;
         _timer.Tick += (_, __) => Tick();
         _timer.Start();
 
@@ -225,7 +225,7 @@ internal class TaskbarForm : Form
                 _lastFindHandleTime = DateTime.Now;
             }
 
-            if (Math.Abs(Environment.TickCount) % 5000 < _options.RefreshIntervalMs)
+            if (Math.Abs(Environment.TickCount) % 5000 < (int)_options.RefreshRate)
                 _bizHelper.CheckTheme();
 
             // ── 获取内容 ──

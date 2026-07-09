@@ -82,7 +82,7 @@ internal static class Program
                 dataSource: GetDataItems,
                 options: new TaskbarEmbedOptions
                 {
-                    RefreshIntervalMs = 1000,
+                    RefreshRate = RefreshRate.Medium,
                     AlignLeft = true,
                     ClickThrough = false,
                     TooltipEnabled = true,
@@ -156,7 +156,7 @@ internal static class Program
         var tip = GetTooltipGroups;
         var oldOptions = new TaskbarEmbedOptions
         {
-            RefreshIntervalMs = 1000,
+            RefreshRate = RefreshRate.Medium,
             AlignLeft = _embed.AlignLeft,
             ClickThrough = _embed.ClickThrough,
             TooltipEnabled = _embed.TooltipEnabled,
