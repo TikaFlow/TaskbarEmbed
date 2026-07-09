@@ -13,21 +13,21 @@ TaskbarEmbed/
 ├── TaskbarEmbed.sln
 ├── TaskbarEmbed.csproj       # 核心库项目文件
 ├── src/                       # 核心库源码
-│   ├── TaskbarEmbedder.cs     # 🎯 唯一公共入口类
-│   ├── PublicAPI.cs           # 数据模型
+│   ├── TaskbarEmbedder.cs     # 唯一公共入口类
+│   ├── PublicAPI.cs           # 数据模型（TaskbarItem, 选项, 配置）
 │   ├── GlobalUsings.cs
 │   └── Internal/              # 内部实现
-│       ├── TaskbarForm.cs
-│       ├── TaskbarWinHelper.cs
-│       ├── TaskbarBizHelper.cs
-│       ├── ITaskbarStrategy.cs
-│       ├── TaskbarStrategyWin10.cs
-│       ├── TaskbarStrategyWin11.cs
-│       ├── TaskbarRenderer.cs
-│       ├── HorizontalLayout.cs
-│       ├── TaskbarTooltipHelper.cs
-│       ├── LiteTooltipForm.cs
-│       └── NativeMethods.cs
+│       ├── TaskbarForm.cs     # 嵌入窗体（事件透传, 定时刷新, 悬停/点击/右键检测）
+│       ├── TaskbarWinHelper.cs # 策略分发 + 句柄查找 + 系统主题检测
+│       ├── TaskbarBizHelper.cs # 主题色切换 + 窗口定位
+│       ├── ITaskbarStrategy.cs # 策略接口
+│       ├── TaskbarStrategyWin10.cs # Win10：挤占 MSTaskSwWClass
+│       ├── TaskbarStrategyWin11.cs # Win11：SetParent 挂载到 Shell_TrayWnd
+│       ├── TaskbarRenderer.cs # 文字渲染（双色 + 系统主题自适应）
+│       ├── HorizontalLayout.cs # 单行/双行布局计算（平衡分割/奇偶分列）
+│       ├── ColorHelper.cs     # 色名→Color 解析（9 色 + #hex）
+│       ├── TaskbarTooltipHelper.cs # 悬停检测引擎（坐标轮询 + 延迟回调）
+│       └── NativeMethods.cs   # Win32 P/Invoke 声明
 ├── DemoApp/                   # 演示程序
 │   ├── DemoApp.csproj
 │   └── Program.cs
@@ -38,17 +38,8 @@ TaskbarEmbed/
 ## 构建命令
 
 ```bash
-# 构建核心库（产出 TaskbarEmbed.dll）
-dotnet build -c Release TaskbarEmbed.csproj
-
-# 构建整个解决方案
-dotnet build -c Release
-
-# 发布 DemoApp 单文件（产出 dist/DemoApp.exe，无需 json / 额外 dll）
-dotnet publish -c Release DemoApp/DemoApp.csproj
-
-# 运行 DemoApp（调试用）
-cd DemoApp && dotnet run -c Release
+dotnet build -c Release           # 构建整个解决方案
+dotnet publish -c Release DemoApp/DemoApp.csproj  # 发布 DemoApp 单文件
 ```
 
 - 目标框架 `net8.0-windows`，平台目标 `x64`
@@ -56,13 +47,12 @@ cd DemoApp && dotnet run -c Release
 
 ## 入口类：`TaskbarEmbedder`
 
-唯一公共类，定义在 `src/TaskbarEmbedder.cs`。通过静态工厂方法 `Create` 创建：
+唯一公共类，定义在 `src/TaskbarEmbedder.cs`。通过静态工厂 `Create` 创建：
 
 ```csharp
 var embed = TaskbarEmbedder.Create(
     dataSource: () => new List<TaskbarItem> { /* ... */ },
-    options: new TaskbarEmbedOptions { /* ... */ },
-    tooltipSource: () => GetTooltipGroups());
+    options: new TaskbarEmbedOptions { /* ... */ });
 ```
 
 ### 创建规则
@@ -75,19 +65,26 @@ var embed = TaskbarEmbedder.Create(
 
 | 类型 | 项目 |
 |------|------|
-| 属性 | `IsEmbedded` / `AlignLeft` / `ClickThrough` / `TooltipEnabled` / `DisplayMode` |
-| 事件 | `BuildContextMenu` / `DoubleClicked` |
+| 属性 | `IsEmbedded` / `AlignLeft` / `ClickThrough` / `DisplayMode` / `LargeMode` / `CompactMode` / `WindowHandle` |
+| 事件 | `RightClicked` / `Clicked` / `DoubleClicked` / `HoverChanged` |
 | 方法 | `Show()` / `Hide()` / `ForceRefresh()` / `Dispose()` |
-| 静态 | `IsWin11` |
+| 静态 | `IsWin11` / `Create()` |
+
+### 事件签名
+
+| 事件 | 签名 | 触发时机 |
+|------|------|---------|
+| `Clicked` | `EventHandler` | 左键单击（双击时自动抑制误触） |
+| `DoubleClicked` | `EventHandler` | 左键双击 |
+| `RightClicked` | `EventHandler` | 右键按下 |
+| `HoverChanged` | `EventHandler<bool>` | `true`=悬停触发(400ms延迟后)，`false`=鼠标离开 |
 
 ### 数据模型（src/PublicAPI.cs）
 
-- `TaskbarItem` — Label / Value / ColorState（Normal/Warning/Critical）/ HideLabel
-- `TaskbarEmbedOptions` — DisplayMode / RefreshIntervalMs / ClickThrough / TooltipEnabled / AlignLeft / ManualOffset / TargetMonitor / Font / Colors
-- `TaskbarFontConfig` / `TaskbarColorConfig` — 字体与颜色自定义
-- `TooltipGroup` / `TooltipItem` — 悬浮浮窗分组数据
-- `TaskbarMenuItem` / `TaskbarMenuEventArgs` — 右键菜单模型
-- `TaskbarDisplayMode` — SingleLine（单行）/ DualLine（双行，默认）
+- `TaskbarItem` — Label / Value / Color（色名或#hex）/ ShowLabel / GapRegular / GapLarge
+- `TaskbarEmbedOptions` — DisplayMode / RefreshRate / ClickThrough / AlignLeft / LargeMode / CompactMode
+- `RefreshRate` 枚举 — Fast(500ms) / Medium(1000ms) / Slow(2000ms)
+- `TaskbarDisplayMode` 枚举 — SingleLine / DualLine
 
 ## 内部架构
 
@@ -100,33 +97,39 @@ TaskbarEmbedder (公共入口)
         │     ├── ITaskbarStrategy (接口)
         │     ├── TaskbarStrategyWin10 (挤占 MSTaskSwWClass)
         │     └── TaskbarStrategyWin11 (SetParent 挂载到 Shell_TrayWnd)
-        ├── TaskbarBizHelper (布局定位 + 多显示器 + 垂直任务栏适配)
+        ├── TaskbarBizHelper (布局定位)
         ├── HorizontalLayout (单行/双行布局计算)
-        ├── TaskbarRenderer (文字渲染 + 主题自适应配色)
-        └── TaskbarTooltipHelper (悬浮浮窗)
-              └── LiteTooltipForm (浮窗窗体)
+        ├── TaskbarRenderer (文字渲染 + 系统主题自适应)
+        ├── ColorHelper (色名→Color 解析)
+        └── TaskbarTooltipHelper (悬停检测引擎：坐标轮询 + 延迟回调)
 ```
 
 ### 核心文件职责
 
 | 文件 | 职责 |
 |------|------|
-| `TaskbarForm.cs` | 嵌入窗口；管理定时器 Tick 循环、事件透传、窗口过程拦截 |
+| `TaskbarForm.cs` | 嵌入窗口；管理定时器 Tick 循环（刷新→布局→重绘）、事件透传（Clicked/DoubleClicked/RightClicked/HoverChanged）、WndProc 拦截、Explorer 重启自动恢复 |
 | `TaskbarWinHelper.cs` | 根据 OS 版本选择策略；查找 `Shell_TrayWnd` 句柄；DPI / 主题 / 小部件宽度检测 |
-| `TaskbarBizHelper.cs` | 主题色切换（浅色/深色自适应 vs 自定义颜色）；窗口位置与大小计算；垂直任务栏适配 |
+| `TaskbarBizHelper.cs` | 主题色切换（浅色/深色自适应）；窗口位置与大小计算 |
 | `TaskbarStrategyWin10.cs` | Win10：找到 `ReBarWindow32` 下的 `MSTaskSwWClass`，通过 `MoveWindow` 挤占空间 |
 | `TaskbarStrategyWin11.cs` | Win11：`SetParent` 挂载到 `Shell_TrayWnd`，通过 `SetWindowPos` 定位 |
-| `TaskbarRenderer.cs` | 双色文字渲染（标签左对齐灰字 + 数值右对齐颜色字）；系统主题颜色 vs 自定义颜色 |
-| `HorizontalLayout.cs` | SingleLine 模式所有项一行排列；DualLine 模式自动找最佳分割点均衡两行宽度 |
-| `TaskbarTooltipHelper.cs` | Hover 400ms 延迟显示；鼠标穿透模式下通过每 500ms 坐标轮询替代事件驱动 |
-| `LiteTooltipForm.cs` | 深色背景悬浮浮窗，支持分组显示和自定义色值 |
-| `NativeMethods.cs` | Win32 P/Invoke 声明 |
+| `TaskbarRenderer.cs` | 双色文字渲染（标签左对齐灰字 + 数值右对齐颜色字）；`|` 管道符分隔；系统主题颜色 vs 自定义颜色 |
+| `HorizontalLayout.cs` | 三种布局模式：SingleLine（一行排列）、DualLineBalanced（紧凑：两行宽度平衡）、DualLineVA（整齐：奇偶分列+列宽对齐）；单一项强制单行；管道符预留给 `|` 分隔 |
+| `ColorHelper.cs` | 9 色名→Color 字典（黑/白/红/橙/黄/绿/青/蓝/紫）+ #hex 解析；无效色名返回 null 表示跟随主题 |
+| `TaskbarTooltipHelper.cs` | 悬停检测引擎。始终用坐标轮询（200ms）检测鼠标进入/离开，400ms 延迟后触发回调 |
 
-## 关键设计决策
+### 关键设计决策
 
 1. **静态工厂方法**替代构造函数，`Create()` 内部处理单例逻辑和 Mutex 获取
-2. 数据源通过 **`Func<List<TaskbarItem>>` 回调**注入，不定义接口
-3. 右键菜单通过 **`BuildContextMenu` 事件**扩展，默认提供一个"退出"项
-4. 跨进程互斥 **不杀死** 已有进程，抛出 `InvalidOperationException`
-5. 字体颜色自适应检测 Windows 浅色/深色主题，也支持自定义颜色
+2. 数据源通过 **`Func<List<TaskbarItem>>` 回调**注入，无接口约定
+3. **所有鼠标事件均为原始回调**，调用方在回调中自行决定 UI 行为
+4. 跨进程互斥：第二个调用者抛出 `InvalidOperationException`
+5. 字体颜色自适应检测 Windows 浅色/深色主题
 6. **Win10 策略**通过挤占 `MSTaskSwWClass` 腾出空间；**Win11 策略**通过 `SetParent` 挂载到 `Shell_TrayWnd`
+7. 悬停检测始终使用坐标轮询（200ms），适应内嵌分层窗口的鼠标事件特性
+8. 单击/双击防误触：双击时设 `_doubleClickFlag`，紧随的 `WM_LBUTTONUP` 匹配到标记后丢弃
+
+### Explorer 重启恢复
+
+`TaskbarForm.Tick()` 每次循环检测任务栏句柄有效性。若无效且距上次检测 >2 秒，执行：
+`FindHandles()` → `CreateHandle()`（若句柄已销毁） → `AttachToTaskbar()` → `CheckTheme(true)`（重设透明色键）
