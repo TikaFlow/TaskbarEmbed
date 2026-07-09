@@ -93,6 +93,9 @@ public class TaskbarEmbedder : IDisposable
     /// <summary>是否已嵌入到任务栏</summary>
     public bool IsEmbedded => !_disposed && !_form.IsDisposed;
 
+    /// <summary>嵌入窗体的窗口句柄（用于弹窗等场景）</summary>
+    public IntPtr WindowHandle => _form?.IsDisposed == false ? _form.Handle : IntPtr.Zero;
+
     /// <summary>
     /// 是否靠左对齐
     /// Win11 任务栏居中方可用；Win10 强制 false

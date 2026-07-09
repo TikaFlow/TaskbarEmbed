@@ -12,9 +12,15 @@ internal static class Program
     private static DateTime _feedbackTime;
     private static int _refreshCount;
     private static string _lastOutput = "";
-    private static bool _hoverState;
 
-    // 颜色轮询（7 色循环）
+    // 演示开关
+    private static bool _hoverEnabled;
+    private static bool _rightClickEnabled = true;
+
+    // 悬停窗口
+    private static Form? _hoverForm;
+
+    // 颜色轮询
     private static readonly string[] _colorCycle = { "红", "橙", "黄", "绿", "青", "蓝", "紫" };
     private static int _colorIndex;
 
@@ -54,11 +60,12 @@ internal static class Program
                 case ConsoleKey.F:   DoUi(CmdRefresh); break;
                 case ConsoleKey.P:   DoUi(() => CmdToggle("鼠标穿透",   e => e.ClickThrough = !e.ClickThrough)); break;
                 case ConsoleKey.L:   DoUi(() => CmdToggle("靠左对齐",   e => e.AlignLeft = !e.AlignLeft)); break;
+                case ConsoleKey.T:   DoUi(() => { _hoverEnabled = !_hoverEnabled; if (!_hoverEnabled) CloseHoverWindow(); Feedback($"悬停演示 → {(_hoverEnabled ? "开" : "关")}"); }); break;
+                case ConsoleKey.C:   DoUi(() => { _rightClickEnabled = !_rightClickEnabled; Feedback($"右键响应 → {(_rightClickEnabled ? "开" : "关")}"); }); break;
                 case ConsoleKey.D:   DoUi(CmdToggleDisplayMode); break;
                 case ConsoleKey.B:   DoUi(() => CmdToggle("大字模式",   e => e.LargeMode = !e.LargeMode)); break;
                 case ConsoleKey.V:   DoUi(CmdCompactMode); break;
                 case ConsoleKey.X:   DoUi(CmdCycleColor); break;
-                case ConsoleKey.C:   DoUi(CmdShowMenu); break;
                 case ConsoleKey.Q:   _running = false; DoUi(() => Application.Exit()); break;
                 default:             DoUi(() => Feedback("未知按键")); break;
             }
@@ -88,9 +95,9 @@ internal static class Program
                     DisplayMode = TaskbarDisplayMode.DualLine,
                 });
 
-            _embed.HoverChanged += (_, hovering) => _hoverState = hovering;
+            _embed.HoverChanged += OnHoverChanged;
             _embed.RightClicked += (_, _) => ShowMenu();
-            _embed.Clicked += (_, _) => Feedback("单击事件触发 ✅");
+            _embed.Clicked += (_, _) => MessageBox.Show("单击事件触发 ✅", "TaskbarEmbed");
             _embed.DoubleClicked += (_, _) =>
             {
                 Feedback("双击触发 → 打开任务管理器");
@@ -160,7 +167,7 @@ internal static class Program
 
         _embed.Dispose();
         _embed = TaskbarEmbedder.Create(provider, oldOptions);
-        _embed.HoverChanged += (_, hovering) => _hoverState = hovering;
+        _embed.HoverChanged += OnHoverChanged;
         _embed.RightClicked += (_, _) => ShowMenu();
         _embed.Clicked += (_, _) => Feedback("单击事件触发 ✅");
         _embed.DoubleClicked += (_, _) =>
@@ -187,18 +194,122 @@ internal static class Program
 
     private static void ShowMenu()
     {
-        var menu = new ContextMenuStrip { RenderMode = ToolStripRenderMode.System };
-        menu.Items.Add("任务管理器", null, (_, _) => Process.Start("taskmgr"));
-        menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("退出", null, (_, _) => _embed?.Dispose());
-        menu.Show(Cursor.Position);
+        if (_embed == null || !_rightClickEnabled)
+        {
+            if (_embed != null) Feedback("右键响应已关闭（[C] 开关）");
+            return;
+        }
+
+        // 使用 Form.ShowDialog 替代 ContextMenuStrip，确保独立的模态消息循环
+        using var menu = new Form
+        {
+            FormBorderStyle = FormBorderStyle.None,
+            StartPosition = FormStartPosition.Manual,
+            Location = Cursor.Position,
+            Size = new Size(160, 80),
+            TopMost = true,
+            ShowInTaskbar = false,
+            BackColor = Color.FromArgb(43, 45, 49),
+        };
+
+        var font = new Font("Microsoft YaHei UI", 9f);
+
+        var btnTaskMgr = new Label
+        {
+            Text = "  任务管理器", ForeColor = Color.White, BackColor = Color.Transparent,
+            Font = font, Bounds = new Rectangle(0, 0, 160, 30), TextAlign = ContentAlignment.MiddleLeft,
+            Cursor = Cursors.Hand,
+        };
+        btnTaskMgr.Click += (_, _) => { menu.Close(); Process.Start("taskmgr"); };
+        btnTaskMgr.MouseEnter += (_, _) => btnTaskMgr.BackColor = Color.FromArgb(60, 60, 60);
+        btnTaskMgr.MouseLeave += (_, _) => btnTaskMgr.BackColor = Color.Transparent;
+
+        var sep = new Label
+        {
+            Bounds = new Rectangle(10, 32, 140, 1), BackColor = Color.FromArgb(80, 80, 80),
+        };
+
+        var btnExit = new Label
+        {
+            Text = "  退出", ForeColor = Color.White, BackColor = Color.Transparent,
+            Font = font, Bounds = new Rectangle(0, 38, 160, 30), TextAlign = ContentAlignment.MiddleLeft,
+            Cursor = Cursors.Hand,
+        };
+        btnExit.Click += (_, _) => { menu.Close(); _embed?.Dispose(); };
+        btnExit.MouseEnter += (_, _) => btnExit.BackColor = Color.FromArgb(60, 60, 60);
+        btnExit.MouseLeave += (_, _) => btnExit.BackColor = Color.Transparent;
+
+        menu.Controls.Add(btnTaskMgr);
+        menu.Controls.Add(sep);
+        menu.Controls.Add(btnExit);
+        menu.ShowDialog();
     }
 
-    // [C] 键触发右键菜单的演示
-    private static void CmdShowMenu()
+    // ═══════════════════════ 悬停 ═══════════════════════
+
+    private static void OnHoverChanged(object? sender, bool hovering)
     {
-        if (_embed == null) { Feedback("尚未嵌入"); return; }
-        Feedback("请在嵌入窗口上点击鼠标右键 → 查看自定义菜单");
+        if (!_hoverEnabled) return;
+        if (hovering) ShowHoverWindow();
+        else CloseHoverWindow();
+    }
+
+    private static void ShowHoverWindow()
+    {
+        CloseHoverWindow();
+
+        var items = GetDataItems();
+        _hoverForm = new Form
+        {
+            FormBorderStyle = FormBorderStyle.None,
+            StartPosition = FormStartPosition.Manual,
+            Location = new Point(Cursor.Position.X - 100, Math.Max(0, Cursor.Position.Y - 30 - items.Count * 22)),
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            TopMost = true,
+            ShowInTaskbar = false,
+            BackColor = Color.FromArgb(43, 45, 49),
+            Padding = new Padding(8, 6, 8, 6),
+        };
+
+        var panel = new FlowLayoutPanel
+        {
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            FlowDirection = FlowDirection.TopDown,
+            BackColor = Color.Transparent,
+        };
+
+        var font = new Font("Microsoft YaHei UI", 9f);
+        foreach (var item in items)
+        {
+            string text = item.ShowLabel && !string.IsNullOrEmpty(item.Label)
+                ? $"{item.Label}  {item.Value ?? ""}"
+                : item.Value ?? "";
+            var label = new Label
+            {
+                Text = text,
+                ForeColor = Color.White,
+                Font = font,
+                AutoSize = true,
+                Padding = new Padding(0, 1, 0, 1),
+            };
+            panel.Controls.Add(label);
+        }
+
+        _hoverForm.Controls.Add(panel);
+        _hoverForm.Show();
+        _hoverForm.BringToFront();
+    }
+
+    private static void CloseHoverWindow()
+    {
+        if (_hoverForm != null)
+        {
+            _hoverForm.Close();
+            _hoverForm.Dispose();
+            _hoverForm = null;
+        }
     }
 
     // ═══════════════════════ 数据源 ═══════════════════════
@@ -234,22 +345,22 @@ internal static class Program
         sb.AppendLine(new string('─', 52));
         sb.AppendLine($"  状态: {(ok ? "✅ 已嵌入" : "⏸ 未启动")}    显示: {mode}");
         sb.AppendLine($"  大字: {(ok ? (large ? "开" : "关") : "-")}    紧凑: {(ok ? (compact ? "开" : "关") : "-")}    穿透: {(ok ? (clickThru ? "开" : "关") : "-")}");
-        sb.AppendLine($"  Hover: {(_hoverState ? "🟢" : "⚫")}");
+        sb.AppendLine($"  悬停: {(ok ? (_hoverEnabled ? "🟢" : "⚫") : "-")}    右键: {(ok ? (_rightClickEnabled ? "开" : "关") : "-")}");
         sb.AppendLine();
         sb.AppendLine("  操作:");
-        sb.AppendLine("    [E] 嵌入");
-        sb.AppendLine("    [R] 移除");
+        sb.AppendLine("    [E] 嵌入     [R] 移除");
         sb.AppendLine($"    [F] 强制刷新  (#{_refreshCount})");
         sb.AppendLine($"    [P] 鼠标穿透  ({(clickThru ? "开" : "关")})");
         sb.AppendLine($"    [L] 靠左对齐  ({(alignLeft ? "开" : "关")})  仅 Win11");
+        sb.AppendLine($"    [T] 悬停演示  ({(_hoverEnabled ? "开" : "关")})");
+        sb.AppendLine($"    [C] 右键响应  ({(_rightClickEnabled ? "开" : "关")})");
         sb.AppendLine($"    [B] 大字模式  ({(large ? "开" : "关")})");
         sb.AppendLine($"    [V] 紧凑模式  ({(compact ? "开" : "关")})");
         sb.AppendLine($"    [D] 显示切换  ({mode})");
         sb.AppendLine("    [X] 颜色轮询");
-        sb.AppendLine("    [C] 右键菜单");
         sb.AppendLine("    [Q] 退出");
         sb.AppendLine();
-        sb.AppendLine($"  温度颜色: {_colorCycle[_colorIndex]}   左击→反馈  双击→任务管理器");
+        sb.AppendLine($"  温度颜色: {_colorCycle[_colorIndex]}   左击→弹窗  双击→任务管理器");
 
         if (!string.IsNullOrEmpty(_feedback) && DateTime.Now - _feedbackTime < TimeSpan.FromSeconds(3))
         {

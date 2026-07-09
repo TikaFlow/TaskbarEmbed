@@ -1,114 +1,72 @@
 namespace TaskbarEmbed.Internal;
 
 /// <summary>
-/// 管理任务栏悬停检测——鼠标进入→延迟触发→离开，通过回调通知外部
+/// 任务栏悬停检测——坐标轮询检测鼠标进入/离开，延迟回调通知外部
+/// 内嵌分层窗口的 MouseEnter/MouseLeave 不可靠，始终使用轮询
 /// </summary>
 internal class TaskbarTooltipHelper : IDisposable
 {
     private const int HOVER_DELAY_MS = 400;
-    private const int POLLING_INTERVAL_MS = 500;
+    private const int POLLING_INTERVAL_MS = 200;
 
     private readonly Form _targetForm;
     private readonly Action<bool>? _hoverCallback;
+    private readonly System.Windows.Forms.Timer _pollingTimer = new();
+    private readonly System.Windows.Forms.Timer _hoverTimer = new();
 
     private bool _isHovering;
-    private System.Windows.Forms.Timer? _hoverTimer;
-    private System.Windows.Forms.Timer? _pollingTimer;
+    private bool _lastContainsMouse;
 
-    public TaskbarTooltipHelper(Form targetForm, Action<bool>? hoverCallback, bool clickThrough)
+    public TaskbarTooltipHelper(Form targetForm, Action<bool>? hoverCallback)
     {
         _targetForm = targetForm;
         _hoverCallback = hoverCallback;
 
-        _hoverTimer = new System.Windows.Forms.Timer();
         _hoverTimer.Interval = HOVER_DELAY_MS;
         _hoverTimer.Tick += OnHoverTimerTick;
 
-        SetupMode(clickThrough);
+        _pollingTimer.Interval = POLLING_INTERVAL_MS;
+        _pollingTimer.Tick += OnPoll;
+        _pollingTimer.Start();
     }
 
-    public void ReloadMode(bool clickThrough) => SetupMode(clickThrough);
-
-    private void SetupMode(bool clickThrough)
-    {
-        CleanupEvents();
-
-        if (clickThrough)
-        {
-            // 穿透模式：坐标轮询
-            _pollingTimer = new System.Windows.Forms.Timer();
-            _pollingTimer.Interval = POLLING_INTERVAL_MS;
-            _pollingTimer.Tick += OnPollingTimerTick;
-            _pollingTimer.Start();
-        }
-        else
-        {
-            _targetForm.MouseEnter += OnMouseEnter;
-            _targetForm.MouseLeave += OnMouseLeave;
-            _targetForm.MouseMove += OnMouseMove;
-        }
-    }
-
-    private void OnPollingTimerTick(object? sender, EventArgs e)
+    private void OnPoll(object? sender, EventArgs e)
     {
         if (_targetForm.IsDisposed) return;
-        bool containsMouse = _targetForm.Bounds.Contains(Cursor.Position);
 
-        if (containsMouse && !_isHovering)
-            OnMouseEnter(sender, e);
-        else if (!containsMouse && _isHovering)
-            OnMouseLeave(sender, e);
-    }
+        var rect = _targetForm.RectangleToScreen(_targetForm.ClientRectangle);
+        bool containsMouse = rect.Contains(Cursor.Position);
 
-    private void OnMouseEnter(object? sender, EventArgs e)
-    {
-        _isHovering = true;
-        _hoverTimer?.Stop();
-        _hoverTimer?.Start();
-    }
-
-    private void OnMouseMove(object? sender, MouseEventArgs e)
-    {
-        if (!_isHovering)
+        if (containsMouse && !_lastContainsMouse)
         {
-            _hoverTimer?.Stop();
-            _hoverTimer?.Start();
+            // 进入
+            _isHovering = true;
+            _lastContainsMouse = true;
+            _hoverTimer.Stop();
+            _hoverTimer.Start();
         }
-    }
-
-    private void OnMouseLeave(object? sender, EventArgs e)
-    {
-        _isHovering = false;
-        _hoverTimer?.Stop();
-        _hoverCallback?.Invoke(false);
+        else if (!containsMouse && _lastContainsMouse)
+        {
+            // 离开
+            _isHovering = false;
+            _lastContainsMouse = false;
+            _hoverTimer.Stop();
+            _hoverCallback?.Invoke(false);
+        }
     }
 
     private void OnHoverTimerTick(object? sender, EventArgs e)
     {
-        _hoverTimer?.Stop();
+        _hoverTimer.Stop();
         if (_isHovering)
             _hoverCallback?.Invoke(true);
     }
 
-    private void CleanupEvents()
-    {
-        _pollingTimer?.Stop();
-        _pollingTimer?.Dispose();
-        _pollingTimer = null;
-
-        if (!_targetForm.IsDisposed)
-        {
-            _targetForm.MouseEnter -= OnMouseEnter;
-            _targetForm.MouseLeave -= OnMouseLeave;
-            _targetForm.MouseMove -= OnMouseMove;
-        }
-    }
-
     public void Dispose()
     {
-        CleanupEvents();
-        _hoverTimer?.Stop();
-        _hoverTimer?.Dispose();
-        _hoverTimer = null;
+        _hoverTimer.Stop();
+        _hoverTimer.Dispose();
+        _pollingTimer.Stop();
+        _pollingTimer.Dispose();
     }
 }

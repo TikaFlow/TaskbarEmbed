@@ -87,7 +87,7 @@ internal class TaskbarForm : Form
         _timer.Tick += (_, __) => Tick();
         _timer.Start();
 
-        _tooltipHelper = new TaskbarTooltipHelper(this, hovering => HoverChanged?.Invoke(this, hovering), _options.ClickThrough);
+        _tooltipHelper = new TaskbarTooltipHelper(this, hovering => HoverChanged?.Invoke(this, hovering));
 
         // 刷新样式
         TaskbarRenderer.ReloadStyle(_options.Font, _options.Colors);
@@ -102,7 +102,6 @@ internal class TaskbarForm : Form
     {
         _options.ClickThrough = enabled;
         _bizHelper.CheckTheme(true);
-        _tooltipHelper.ReloadMode(enabled);
     }
 
     /// <summary>立即执行一次 Tick（获取新数据 → 重新布局 → 重绘）</summary>
@@ -154,7 +153,7 @@ internal class TaskbarForm : Form
                 _doubleClickFlag = false;
                 return;
             }
-            BeginInvoke(new Action(() => Clicked?.Invoke(this, EventArgs.Empty)));
+            Clicked?.Invoke(this, EventArgs.Empty);
             return;
         }
 
