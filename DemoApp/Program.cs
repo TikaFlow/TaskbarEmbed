@@ -201,11 +201,18 @@ internal static class Program
         }
 
         // 使用 Form.ShowDialog 替代 ContextMenuStrip，确保独立的模态消息循环
+        // 计算位置：默认在鼠标下方，超出屏幕底部则往上弹
+        var cursorPos = Cursor.Position;
+        int menuY = cursorPos.Y;
+        var wa = Screen.FromPoint(cursorPos).WorkingArea;
+        if (menuY + 80 > wa.Bottom)
+            menuY = cursorPos.Y - 80;
+
         using var menu = new Form
         {
             FormBorderStyle = FormBorderStyle.None,
             StartPosition = FormStartPosition.Manual,
-            Location = Cursor.Position,
+            Location = new Point(cursorPos.X, menuY),
             Size = new Size(160, 80),
             TopMost = true,
             ShowInTaskbar = false,
@@ -259,11 +266,18 @@ internal static class Program
         CloseHoverWindow();
 
         var items = GetDataItems();
-        _hoverForm = new Form
+        int x = Math.Max(0, Cursor.Position.X - 100);
+        // 悬停窗口默认在鼠标上方，不够空间则放到下方
+        int hoverY = Cursor.Position.Y - items.Count * 22 - 30;
+        var wa = Screen.FromPoint(Cursor.Position).WorkingArea;
+        if (hoverY < wa.Top)
+            hoverY = Cursor.Position.Y + 10;
+
+        _hoverForm = new NoActivateForm
         {
             FormBorderStyle = FormBorderStyle.None,
             StartPosition = FormStartPosition.Manual,
-            Location = new Point(Cursor.Position.X - 100, Math.Max(0, Cursor.Position.Y - 30 - items.Count * 22)),
+            Location = new Point(x, hoverY),
             AutoSize = true,
             AutoSizeMode = AutoSizeMode.GrowAndShrink,
             TopMost = true,
@@ -390,5 +404,20 @@ internal static class Program
     {
         if (_uiCtx == null) { a(); return; }
         _uiCtx.Post(_ => a(), null);
+    }
+
+    /// <summary>不会激活/抢焦点的窗体（用于悬浮窗等被动显示场景）</summary>
+    private class NoActivateForm : Form
+    {
+        protected override bool ShowWithoutActivation => true;
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                var cp = base.CreateParams;
+                cp.ExStyle |= 0x08000000; // WS_EX_NOACTIVATE
+                return cp;
+            }
+        }
     }
 }
