@@ -207,33 +207,43 @@ internal class TaskbarForm : Form
 
     private void Tick()
     {
-        bool isHandleInvalid = !_bizHelper.IsTaskbarValid();
-        if (isHandleInvalid && (DateTime.Now - _lastFindHandleTime).TotalSeconds > 2)
+        try
         {
-            _bizHelper.FindHandles();
-            _lastFindHandleTime = DateTime.Now;
-        }
+            // ── 检测 Explorer 是否重启 ──
+            bool isHandleInvalid = !_bizHelper.IsTaskbarValid();
+            if (isHandleInvalid && (DateTime.Now - _lastFindHandleTime).TotalSeconds > 2)
+            {
+                _bizHelper.FindHandles();
 
-        if (Math.Abs(Environment.TickCount) % 5000 < _options.RefreshIntervalMs)
-            _bizHelper.CheckTheme();
+                // Explorer 重启可能销毁了我们的 WS_CHILD 窗口，重建句柄
+                if (!IsDisposed && !IsHandleCreated)
+                    CreateHandle();
 
-        // 获取内容
-        var nextItems = _dataSource();
-        if (nextItems == null || nextItems.Count == 0) return;
+                _bizHelper.AttachToTaskbar();
+                _bizHelper.CheckTheme(true);   // 新句柄需要重新设置透明色键 + Layered 样式
 
-        _items = nextItems;
-        _bizHelper.UpdateTaskbarRect();
+                _lastFindHandleTime = DateTime.Now;
+            }
 
-        // 过滤无渲染内容的项（水平路径在 HorizontalLayout.Build 中也会过滤，
-        // 但垂直路径不经过 Build，需要在此统一过滤）
-        var hasContent = _items.Where(i =>
-            (i.ShowLabel && !string.IsNullOrEmpty(i.Label) && i.Label != " ")
-            || !string.IsNullOrEmpty(i.Value)).ToList();
+            if (Math.Abs(Environment.TickCount) % 5000 < _options.RefreshIntervalMs)
+                _bizHelper.CheckTheme();
 
-        // 布局计算
-        if (_bizHelper.IsVertical())
-        {
-            var vertItems = hasContent.Select(i => new RenderedItem
+            // ── 获取内容 ──
+            var nextItems = _dataSource();
+            if (nextItems == null || nextItems.Count == 0) return;
+
+            _items = nextItems;
+            _bizHelper.UpdateTaskbarRect();
+
+            // 过滤无渲染内容的项
+            var hasContent = _items.Where(i =>
+                (i.ShowLabel && !string.IsNullOrEmpty(i.Label) && i.Label != " ")
+                || !string.IsNullOrEmpty(i.Value)).ToList();
+
+            // ── 布局计算 ──
+            if (_bizHelper.IsVertical())
+            {
+                var vertItems = hasContent.Select(i => new RenderedItem
             {
                 Label = i.Label,
                 Value = i.Value,
@@ -259,6 +269,11 @@ internal class TaskbarForm : Form
 
         _tooltipHelper.UpdateContent();
         Invalidate();
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Tick 异常: {ex.Message}");
+        }
     }
 
     protected override void OnPaintBackground(PaintEventArgs e)
