@@ -246,9 +246,8 @@ internal class TaskbarForm : Form
 
         Invalidate();
         }
-        catch (Exception ex)
+        catch
         {
-            System.Diagnostics.Debug.WriteLine($"Tick 异常: {ex.Message}");
         }
     }
 

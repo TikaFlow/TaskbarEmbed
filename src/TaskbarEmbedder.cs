@@ -37,7 +37,6 @@ public class TaskbarEmbedder
 
         _form = new Internal.TaskbarForm(dataSource, options);
 
-        // 事件转发
         _form.RightClicked += (s, e) => _rightClicked?.Invoke(s, e);
         _form.Clicked += (s, e) => _clicked?.Invoke(s, e);
         _form.DoubleClicked += (s, e) => _doubleClicked?.Invoke(s, e);
