@@ -199,6 +199,15 @@ public class TaskbarEmbedder : IDisposable
         _options = options;
         _instanceMutex = instanceMutex;
 
+        // 构造时应用 LargeMode 字体配置（属性 setter 也能做，但构造时不会触发）
+        if (_options.LargeMode)
+        {
+            _options.Font ??= new TaskbarFontConfig();
+            _options.Font.Size = 10;
+            _options.Font.Bold = true;
+            _options.Font.VerticalPadding = 3;
+        }
+
         _form = new Internal.TaskbarForm(dataSource, tooltipSource, options);
 
         // 事件转发

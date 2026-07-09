@@ -163,6 +163,7 @@ internal static class Program
             DisplayMode = _embed.DisplayMode == TaskbarDisplayMode.DualLine
                 ? TaskbarDisplayMode.SingleLine : TaskbarDisplayMode.DualLine,
             VerticalArrange = _embed.VerticalArrange,
+            LargeMode = _embed.LargeMode,
         };
 
         _embed.Dispose();
