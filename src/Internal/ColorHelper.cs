@@ -7,18 +7,18 @@ namespace TaskbarEmbed.Internal;
 /// </summary>
 internal static class ColorHelper
 {
-    // Monokai 风格 9 色调色板
+    // 9 色调色板（自定义色系）
     private static readonly Dictionary<string, Color> Named = new(StringComparer.OrdinalIgnoreCase)
     {
-        { "黑", Color.FromArgb(0x27, 0x28, 0x22) },
-        { "白", Color.FromArgb(0xFD, 0xFF, 0xF1) },
-        { "红", Color.FromArgb(0xF9, 0x26, 0x72) },
-        { "橙", Color.FromArgb(0xFD, 0x97, 0x1F) },
-        { "黄", Color.FromArgb(0xE6, 0xDB, 0x74) },
-        { "绿", Color.FromArgb(0xA6, 0xE2, 0x2E) },
-        { "青", Color.FromArgb(0x66, 0xD9, 0xEF) },
-        { "蓝", Color.FromArgb(0x51, 0x9C, 0xFF) },
-        { "紫", Color.FromArgb(0xAE, 0x81, 0xFF) },
+        { "黑", Color.FromArgb(0x13, 0x13, 0x13) },
+        { "白", Color.FromArgb(0xF9, 0xF9, 0xF9) },
+        { "红", Color.FromArgb(0xFF, 0x1B, 0x6A) },
+        { "橙", Color.FromArgb(0xFF, 0x6F, 0x1B) },
+        { "黄", Color.FromArgb(0xFF, 0xD8, 0x1B) },
+        { "绿", Color.FromArgb(0x2A, 0xFF, 0x1B) },
+        { "青", Color.FromArgb(0x1B, 0xE9, 0xFF) },
+        { "蓝", Color.FromArgb(0x1B, 0xA2, 0xFF) },
+        { "紫", Color.FromArgb(0xA0, 0x1B, 0xFF) },
     };
 
     /// <summary>
