@@ -45,6 +45,7 @@ public class TaskbarEmbedder : IDisposable
     private EventHandler? _rightClicked;
     private EventHandler? _clicked;
     private EventHandler? _doubleClicked;
+    private EventHandler<bool>? _hoverChanged;
 
     // ────────────── 静态工厂 ──────────────
 
@@ -53,13 +54,11 @@ public class TaskbarEmbedder : IDisposable
     /// </summary>
     /// <param name="dataSource">数据源回调（每秒调用一次），返回要在任务栏中显示的项</param>
     /// <param name="options">配置（null = 默认值）</param>
-    /// <param name="tooltipSource">悬浮浮窗数据源回调（null = 不显示浮窗）</param>
     /// <returns>TaskbarEmbedder 实例</returns>
     /// <exception cref="InvalidOperationException">窗口已被其他进程占用时抛出</exception>
     public static TaskbarEmbedder Create(
         Func<List<TaskbarItem>> dataSource,
-        TaskbarEmbedOptions? options = null,
-        Func<List<TooltipGroup>?>? tooltipSource = null)
+        TaskbarEmbedOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(dataSource);
 
@@ -78,7 +77,7 @@ public class TaskbarEmbedder : IDisposable
             if (!IsWin11)
                 options.AlignLeft = false;
 
-            var embedder = new TaskbarEmbedder(dataSource, tooltipSource, options, mutex);
+            var embedder = new TaskbarEmbedder(dataSource, options, mutex);
             _instance = embedder;
             return embedder;
         }
@@ -117,17 +116,6 @@ public class TaskbarEmbedder : IDisposable
         {
             _options.ClickThrough = value;
             if (IsEmbedded) _form.SetClickThrough(value);
-        }
-    }
-
-    /// <summary>是否启用悬浮浮窗</summary>
-    public bool TooltipEnabled
-    {
-        get => _options.TooltipEnabled;
-        set
-        {
-            _options.TooltipEnabled = value;
-            if (IsEmbedded) _form.SetTooltipEnabled(value);
         }
     }
 
@@ -196,11 +184,17 @@ public class TaskbarEmbedder : IDisposable
         remove => _clicked -= value;
     }
 
+    /// <summary>悬停状态变化事件——true=悬停触发(延迟400ms后), false=鼠标离开</summary>
+    public event EventHandler<bool>? HoverChanged
+    {
+        add => _hoverChanged += value;
+        remove => _hoverChanged -= value;
+    }
+
     // ────────────── 构造 ──────────────
 
     private TaskbarEmbedder(
         Func<List<TaskbarItem>> dataSource,
-        Func<List<TooltipGroup>?>? tooltipSource,
         TaskbarEmbedOptions options,
         Mutex? instanceMutex)
     {
@@ -216,12 +210,13 @@ public class TaskbarEmbedder : IDisposable
             _options.Font.VerticalPadding = 3;
         }
 
-        _form = new Internal.TaskbarForm(dataSource, tooltipSource, options);
+        _form = new Internal.TaskbarForm(dataSource, options);
 
         // 事件转发
         _form.RightClicked += (s, e) => _rightClicked?.Invoke(s, e);
         _form.Clicked += (s, e) => _clicked?.Invoke(s, e);
         _form.DoubleClicked += (s, e) => _doubleClicked?.Invoke(s, e);
+        _form.HoverChanged += (s, e) => _hoverChanged?.Invoke(s, e);
 
         _form.Show();
 

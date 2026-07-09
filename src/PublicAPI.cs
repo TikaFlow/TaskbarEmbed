@@ -31,33 +31,6 @@ public class TaskbarItem
 }
 
 /// <summary>
-/// 悬浮浮窗中的一个分组
-/// </summary>
-public class TooltipGroup
-{
-    /// <summary>分组名称（不直接显示，用于逻辑区分）</summary>
-    public string? Name { get; set; }
-
-    /// <summary>组内显示项</summary>
-    public List<TooltipItem> Items { get; set; } = new();
-}
-
-/// <summary>
-/// 悬浮浮窗中的一个键值对
-/// </summary>
-public class TooltipItem
-{
-    /// <summary>标签</summary>
-    public string? Label { get; set; }
-
-    /// <summary>数值</summary>
-    public string? Value { get; set; }
-
-    /// <summary>自定义文字颜色（null = 使用主题默认色）</summary>
-    public string? ColorHex { get; set; }
-}
-
-/// <summary>
 /// 任务栏字体配置
 /// </summary>
 public class TaskbarFontConfig
@@ -128,9 +101,6 @@ public class TaskbarEmbedOptions
 
     /// <summary>是否启用鼠标穿透</summary>
     public bool ClickThrough { get; set; } = false;
-
-    /// <summary>是否启用悬浮浮窗</summary>
-    public bool TooltipEnabled { get; set; } = true;
 
     /// <summary>是否靠左对齐（仅 Win11 有效，Win10 强制靠右）</summary>
     public bool AlignLeft { get; set; } = true;

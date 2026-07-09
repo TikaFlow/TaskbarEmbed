@@ -12,6 +12,7 @@ internal static class Program
     private static DateTime _feedbackTime;
     private static int _refreshCount;
     private static string _lastOutput = "";
+    private static bool _hoverState;
 
     // 颜色轮询（7 色循环）
     private static readonly string[] _colorCycle = { "红", "橙", "黄", "绿", "青", "蓝", "紫" };
@@ -53,7 +54,6 @@ internal static class Program
                 case ConsoleKey.F:   DoUi(CmdRefresh); break;
                 case ConsoleKey.P:   DoUi(() => CmdToggle("鼠标穿透",   e => e.ClickThrough = !e.ClickThrough)); break;
                 case ConsoleKey.L:   DoUi(() => CmdToggle("靠左对齐",   e => e.AlignLeft = !e.AlignLeft)); break;
-                case ConsoleKey.T:   DoUi(() => CmdToggle("悬浮浮窗",   e => e.TooltipEnabled = !e.TooltipEnabled)); break;
                 case ConsoleKey.D:   DoUi(CmdToggleDisplayMode); break;
                 case ConsoleKey.B:   DoUi(() => CmdToggle("大字模式",   e => e.LargeMode = !e.LargeMode)); break;
                 case ConsoleKey.V:   DoUi(CmdCompactMode); break;
@@ -85,11 +85,10 @@ internal static class Program
                     RefreshRate = RefreshRate.Medium,
                     AlignLeft = true,
                     ClickThrough = false,
-                    TooltipEnabled = true,
                     DisplayMode = TaskbarDisplayMode.DualLine,
-                },
-                tooltipSource: GetTooltipGroups);
+                });
 
+            _embed.HoverChanged += (_, hovering) => _hoverState = hovering;
             _embed.RightClicked += (_, _) => ShowMenu();
             _embed.Clicked += (_, _) => Feedback("单击事件触发 ✅");
             _embed.DoubleClicked += (_, _) =>
@@ -137,7 +136,6 @@ internal static class Program
         {
             "鼠标穿透" => _embed.ClickThrough ? "开" : "关",
             "靠左对齐" => _embed.AlignLeft ? "开" : "关",
-            "悬浮浮窗" => _embed.TooltipEnabled ? "开" : "关",
             "大字模式" => _embed.LargeMode ? "开" : "关",
             _ => "",
         };
@@ -149,13 +147,11 @@ internal static class Program
         if (_embed == null) { Feedback("尚未嵌入"); return; }
 
         var provider = GetDataItems;
-        var tip = GetTooltipGroups;
         var oldOptions = new TaskbarEmbedOptions
         {
             RefreshRate = RefreshRate.Medium,
             AlignLeft = _embed.AlignLeft,
             ClickThrough = _embed.ClickThrough,
-            TooltipEnabled = _embed.TooltipEnabled,
             DisplayMode = _embed.DisplayMode == TaskbarDisplayMode.DualLine
                 ? TaskbarDisplayMode.SingleLine : TaskbarDisplayMode.DualLine,
             CompactMode = _embed.CompactMode,
@@ -163,7 +159,8 @@ internal static class Program
         };
 
         _embed.Dispose();
-        _embed = TaskbarEmbedder.Create(provider, oldOptions, tip);
+        _embed = TaskbarEmbedder.Create(provider, oldOptions);
+        _embed.HoverChanged += (_, hovering) => _hoverState = hovering;
         _embed.RightClicked += (_, _) => ShowMenu();
         _embed.Clicked += (_, _) => Feedback("单击事件触发 ✅");
         _embed.DoubleClicked += (_, _) =>
@@ -220,21 +217,6 @@ internal static class Program
         };
     }
 
-    private static List<TooltipGroup> GetTooltipGroups()
-    {
-        return new()
-        {
-            new()
-            {
-                Items = new()
-                {
-                    new() { Label = "CPU",  Value = "Ryzen 7" },
-                    new() { Label = "内存", Value = "16 GB DDR4" },
-                },
-            },
-        };
-    }
-
     // ═══════════════════════ 渲染 ═══════════════════════
 
     private static string BuildOutput()
@@ -245,7 +227,6 @@ internal static class Program
         var mode = embed != null ? embed.DisplayMode : TaskbarDisplayMode.DualLine;
         bool clickThru = embed?.ClickThrough ?? false;
         bool alignLeft = embed?.AlignLeft ?? false;
-        bool tooltip = embed?.TooltipEnabled ?? false;
         bool large = embed?.LargeMode ?? false;
         bool compact = embed?.CompactMode ?? false;
 
@@ -253,6 +234,7 @@ internal static class Program
         sb.AppendLine(new string('─', 52));
         sb.AppendLine($"  状态: {(ok ? "✅ 已嵌入" : "⏸ 未启动")}    显示: {mode}");
         sb.AppendLine($"  大字: {(ok ? (large ? "开" : "关") : "-")}    紧凑: {(ok ? (compact ? "开" : "关") : "-")}    穿透: {(ok ? (clickThru ? "开" : "关") : "-")}");
+        sb.AppendLine($"  Hover: {(_hoverState ? "🟢" : "⚫")}");
         sb.AppendLine();
         sb.AppendLine("  操作:");
         sb.AppendLine("    [E] 嵌入");
@@ -260,7 +242,6 @@ internal static class Program
         sb.AppendLine($"    [F] 强制刷新  (#{_refreshCount})");
         sb.AppendLine($"    [P] 鼠标穿透  ({(clickThru ? "开" : "关")})");
         sb.AppendLine($"    [L] 靠左对齐  ({(alignLeft ? "开" : "关")})  仅 Win11");
-        sb.AppendLine($"    [T] 悬浮浮窗  ({(tooltip ? "开" : "关")})");
         sb.AppendLine($"    [B] 大字模式  ({(large ? "开" : "关")})");
         sb.AppendLine($"    [V] 紧凑模式  ({(compact ? "开" : "关")})");
         sb.AppendLine($"    [D] 显示切换  ({mode})");

@@ -8,7 +8,6 @@ namespace TaskbarEmbed.Internal;
 internal class TaskbarForm : Form
 {
     private readonly Func<List<TaskbarItem>> _dataSource;
-    private readonly Func<List<TooltipGroup>?>? _tooltipSource;
     private readonly TaskbarEmbedOptions _options;
 
     private readonly System.Windows.Forms.Timer _timer = new();
@@ -43,6 +42,11 @@ internal class TaskbarForm : Form
     /// </summary>
     public event EventHandler<EventArgs>? RightClicked;
 
+    /// <summary>
+    /// 悬停状态变化事件——true=悬停触发(延迟400ms后), false=鼠标离开
+    /// </summary>
+    public event EventHandler<bool>? HoverChanged;
+
     /// <summary>是否靠左对齐（Win11 有效，Win10 强制 false）</summary>
     public bool AlignLeft
     {
@@ -58,16 +62,11 @@ internal class TaskbarForm : Form
     /// <summary>是否启用鼠标穿透</summary>
     public bool ClickThrough => _options.ClickThrough;
 
-    /// <summary>是否启用悬浮浮窗</summary>
-    public bool TooltipEnabled => _options.TooltipEnabled;
-
     public TaskbarForm(
         Func<List<TaskbarItem>> dataSource,
-        Func<List<TooltipGroup>?>? tooltipSource,
         TaskbarEmbedOptions options)
     {
         _dataSource = dataSource;
-        _tooltipSource = tooltipSource;
         _options = options;
 
         _winHelper = new TaskbarWinHelper(this);
@@ -88,7 +87,7 @@ internal class TaskbarForm : Form
         _timer.Tick += (_, __) => Tick();
         _timer.Start();
 
-        _tooltipHelper = new TaskbarTooltipHelper(this, _tooltipSource, _options);
+        _tooltipHelper = new TaskbarTooltipHelper(this, hovering => HoverChanged?.Invoke(this, hovering), _options.ClickThrough);
 
         // 刷新样式
         TaskbarRenderer.ReloadStyle(_options.Font, _options.Colors);
@@ -103,16 +102,7 @@ internal class TaskbarForm : Form
     {
         _options.ClickThrough = enabled;
         _bizHelper.CheckTheme(true);
-        _tooltipHelper.ReloadMode();
-    }
-
-    /// <summary>
-    /// 悬浮浮窗开关
-    /// </summary>
-    public void SetTooltipEnabled(bool enabled)
-    {
-        _options.TooltipEnabled = enabled;
-        _tooltipHelper.ReloadMode();
+        _tooltipHelper.ReloadMode(enabled);
     }
 
     /// <summary>立即执行一次 Tick（获取新数据 → 重新布局 → 重绘）</summary>
@@ -255,7 +245,6 @@ internal class TaskbarForm : Form
             _bizHelper.UpdatePlacement(Width);
         }
 
-        _tooltipHelper.UpdateContent();
         Invalidate();
         }
         catch (Exception ex)
