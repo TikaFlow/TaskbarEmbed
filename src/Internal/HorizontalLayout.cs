@@ -31,6 +31,10 @@ internal class HorizontalLayout
         // 过滤无渲染内容的项（ShowLabel=false 且 Value 为空，或标签和数值都为空）
         items = items.Where(HasRenderableContent).ToList();
 
+        // 仅 1 项时强制单行，避免双行视觉不对称
+        if (items.Count == 1)
+            return BuildSingleLine(items, taskbarHeight, maxWidth);
+
         // compactMode=true → 紧凑（平衡分割）；false → 整齐（奇偶分列+列宽对齐）
         return mode == TaskbarDisplayMode.SingleLine
             ? BuildSingleLine(items, taskbarHeight, maxWidth)
