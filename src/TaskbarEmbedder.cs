@@ -42,7 +42,7 @@ public class TaskbarEmbedder : IDisposable
     private bool _disposed;
 
     // 事件转发
-    private EventHandler<TaskbarMenuEventArgs>? _buildContextMenu;
+    private EventHandler? _rightClicked;
     private EventHandler? _clicked;
     private EventHandler? _doubleClicked;
 
@@ -175,11 +175,11 @@ public class TaskbarEmbedder : IDisposable
 
     // ────────────── 事件 ──────────────
 
-    /// <summary>右键菜单事件——订阅以添加自定义菜单项</summary>
-    public event EventHandler<TaskbarMenuEventArgs>? BuildContextMenu
+    /// <summary>右键点击事件——右键按下时触发，调用方自行决定弹窗/菜单行为</summary>
+    public event EventHandler? RightClicked
     {
-        add => _buildContextMenu += value;
-        remove => _buildContextMenu -= value;
+        add => _rightClicked += value;
+        remove => _rightClicked -= value;
     }
 
     /// <summary>双击事件</summary>
@@ -219,7 +219,7 @@ public class TaskbarEmbedder : IDisposable
         _form = new Internal.TaskbarForm(dataSource, tooltipSource, options);
 
         // 事件转发
-        _form.BuildContextMenu += (s, e) => _buildContextMenu?.Invoke(s, e);
+        _form.RightClicked += (s, e) => _rightClicked?.Invoke(s, e);
         _form.Clicked += (s, e) => _clicked?.Invoke(s, e);
         _form.DoubleClicked += (s, e) => _doubleClicked?.Invoke(s, e);
 

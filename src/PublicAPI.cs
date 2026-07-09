@@ -155,27 +155,3 @@ public class TaskbarEmbedOptions
     /// <summary>颜色配置</summary>
     public TaskbarColorConfig? Colors { get; set; }
 }
-
-/// <summary>
-/// 右键菜单事件参数，调用方可向菜单添加自定义项
-/// </summary>
-public class TaskbarMenuEventArgs : EventArgs
-{
-    /// <summary>菜单项列表</summary>
-    public List<TaskbarMenuItem> Items { get; } = new();
-}
-
-/// <summary>
-/// 右键菜单项
-/// </summary>
-public class TaskbarMenuItem
-{
-    /// <summary>菜单文字</summary>
-    public string Text { get; set; } = "";
-
-    /// <summary>点击回调</summary>
-    public EventHandler? Click { get; set; }
-
-    /// <summary>是否为分割线</summary>
-    public bool IsSeparator { get; set; }
-}

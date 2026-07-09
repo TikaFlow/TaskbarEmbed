@@ -18,9 +18,8 @@ internal class TaskbarForm : Form
     private List<TaskbarItem>? _items;
     private List<RenderedItem>? _renderedItems;
     private readonly TaskbarTooltipHelper _tooltipHelper;
-    private ContextMenuStrip? _currentMenu;
     private DateTime _lastFindHandleTime = DateTime.MinValue;
-    private bool _doubleClickFlag;   // 双击标记，用于抑制 WM_LBUTTONUP 触发 Clicked
+    private bool _doubleClickFlag;   // 双击标记，用于抑制 WM_LBUTTONUP 触发右击中的左击误触
 
     private const int WM_RBUTTONDOWN = 0x0204;
     private const int WM_RBUTTONUP = 0x0205;
@@ -28,11 +27,6 @@ internal class TaskbarForm : Form
     private const int WM_LBUTTONDBLCLK = 0x0203;
 
     public IntPtr TaskbarHandle => _bizHelper.HandleTaskbar;
-
-    /// <summary>
-    /// 右键菜单事件——外部订阅以添加自定义菜单项
-    /// </summary>
-    public event EventHandler<TaskbarMenuEventArgs>? BuildContextMenu;
 
     /// <summary>
     /// 双击事件
@@ -43,6 +37,11 @@ internal class TaskbarForm : Form
     /// 单击事件
     /// </summary>
     public event EventHandler? Clicked;
+
+    /// <summary>
+    /// 右键点击事件——右键按下时触发，调用方自行决定弹窗行为
+    /// </summary>
+    public event EventHandler<EventArgs>? RightClicked;
 
     /// <summary>是否靠左对齐（Win11 有效，Win10 强制 false）</summary>
     public bool AlignLeft
@@ -134,7 +133,6 @@ internal class TaskbarForm : Form
             _winHelper?.RestoreTaskbar();
             _timer.Stop();
             _timer.Dispose();
-            _currentMenu?.Dispose();
             _tooltipHelper?.Dispose();
         }
         base.Dispose(disposing);
@@ -147,7 +145,7 @@ internal class TaskbarForm : Form
 
         if (m.Msg == WM_RBUTTONUP)
         {
-            BeginInvoke(new Action(ShowContextMenu));
+            RightClicked?.Invoke(this, EventArgs.Empty);
             return;
         }
 
@@ -173,49 +171,11 @@ internal class TaskbarForm : Form
         base.WndProc(ref m);
     }
 
-    private void ShowContextMenu()
-    {
-        var args = new TaskbarMenuEventArgs();
-
-        // 总是提供默认退出项
-        args.Items.Add(new TaskbarMenuItem { Text = "退出", Click = (_, _) => Dispose() });
-
-        // 触发外部事件
-        BuildContextMenu?.Invoke(this, args);
-
-        if (args.Items.Count == 0) return;
-
-        // 先清理旧菜单（如有）
-        _currentMenu?.Dispose();
-
-        _currentMenu = new ContextMenuStrip { RenderMode = ToolStripRenderMode.System };
-        foreach (var item in args.Items)
-        {
-            if (item.IsSeparator)
-            {
-                _currentMenu.Items.Add(new ToolStripSeparator());
-            }
-            else
-            {
-                var tsItem = new ToolStripMenuItem(item.Text);
-                if (item.Click != null)
-                    tsItem.Click += item.Click;
-                _currentMenu.Items.Add(tsItem);
-            }
-        }
-
-        // 菜单关闭后清理引用
-        _currentMenu.Closed += (_, _) => _currentMenu = null;
-
-        TaskbarWinHelper.ActivateWindow(Handle);
-        _currentMenu.Show(Cursor.Position);
-    }
-
     protected override void OnMouseUp(MouseEventArgs e)
     {
         base.OnMouseUp(e);
         if (e.Button == MouseButtons.Right)
-            ShowContextMenu();
+            RightClicked?.Invoke(this, EventArgs.Empty);
     }
 
     protected override void OnMouseClick(MouseEventArgs e)

@@ -90,12 +90,7 @@ internal static class Program
                 },
                 tooltipSource: GetTooltipGroups);
 
-            _embed.BuildContextMenu += (s, e) =>
-            {
-                e.Items.Insert(0, new TaskbarMenuItem { Text = "任务管理器",
-                    Click = (_, _) => Process.Start("taskmgr") });
-                e.Items.Insert(1, new TaskbarMenuItem { IsSeparator = true });
-            };
+            _embed.RightClicked += (_, _) => ShowMenu();
             _embed.Clicked += (_, _) => Feedback("单击事件触发 ✅");
             _embed.DoubleClicked += (_, _) =>
             {
@@ -169,12 +164,7 @@ internal static class Program
 
         _embed.Dispose();
         _embed = TaskbarEmbedder.Create(provider, oldOptions, tip);
-        _embed.BuildContextMenu += (s, e) =>
-        {
-            e.Items.Insert(0, new TaskbarMenuItem { Text = "任务管理器",
-                Click = (_, _) => Process.Start("taskmgr") });
-            e.Items.Insert(1, new TaskbarMenuItem { IsSeparator = true });
-        };
+        _embed.RightClicked += (_, _) => ShowMenu();
         _embed.Clicked += (_, _) => Feedback("单击事件触发 ✅");
         _embed.DoubleClicked += (_, _) =>
         {
@@ -198,9 +188,20 @@ internal static class Program
         Feedback($"温度颜色 → {_colorCycle[_colorIndex]}");
     }
 
+    private static void ShowMenu()
+    {
+        var menu = new ContextMenuStrip { RenderMode = ToolStripRenderMode.System };
+        menu.Items.Add("任务管理器", null, (_, _) => Process.Start("taskmgr"));
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("退出", null, (_, _) => _embed?.Dispose());
+        menu.Show(Cursor.Position);
+    }
+
+    // [C] 键触发右键菜单的演示
     private static void CmdShowMenu()
     {
-        Feedback("在嵌入窗口上点击鼠标右键可看到自定义菜单 ✅");
+        if (_embed == null) { Feedback("尚未嵌入"); return; }
+        Feedback("请在嵌入窗口上点击鼠标右键 → 查看自定义菜单");
     }
 
     // ═══════════════════════ 数据源 ═══════════════════════
