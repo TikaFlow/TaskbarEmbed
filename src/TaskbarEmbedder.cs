@@ -1,91 +1,55 @@
 namespace TaskbarEmbed;
 
 /// <summary>
-/// 任务栏嵌入器——同一进程单例
-/// Win10 挤占式嵌入只允许一个进程，通过命名 Mutex 跨进程互斥；Win11 允许多个进程共存
+/// 任务栏嵌入窗口——每个 target（显示器）对应一个实例
+/// 属性/事件直接操作，生命周期通过 TaskbarManager 统一管理
 /// </summary>
-/// <example>
-/// <code>
-/// var embed = TaskbarEmbedder.Create(
-///     dataSource: () => new List&lt;TaskbarItem&gt;
-///     {
-///         new() { Label = "CPU", Value = "45%" },
-///         new() { Label = "MEM", Value = "62%" },
-///     });
-///
-/// embed.Clicked += (_, _) => Console.WriteLine("单击");
-/// embed.DoubleClicked += (_, _) => Process.Start("taskmgr");
-/// embed.RightClicked += (_, _) => ShowMyMenu();
-///
-/// embed.Dispose();  // 恢复任务栏，释放资源
-/// </code>
-/// </example>
-public class TaskbarEmbedder : IDisposable
+public class TaskbarEmbedder
 {
-    private const string MUTEX_NAME = "Global\\TaskbarEmbed_InstanceLock";
-
-    // per-process 单例
-    private static TaskbarEmbedder? _instance;
-    private static readonly object _staticLock = new();
-
-    private readonly Internal.TaskbarForm _form;
-    private readonly TaskbarEmbedOptions _options;
-    private readonly Mutex? _instanceMutex;
-    private bool _disposed;
+    internal readonly Internal.TaskbarForm _form;
+    internal readonly TaskbarEmbedOptions _options;
+    internal bool _disposed;
 
     // 事件转发
-    private EventHandler? _rightClicked;
-    private EventHandler? _clicked;
-    private EventHandler? _doubleClicked;
-    private EventHandler<bool>? _hoverChanged;
+    internal EventHandler? _rightClicked;
+    internal EventHandler? _clicked;
+    internal EventHandler? _doubleClicked;
+    internal EventHandler<bool>? _hoverChanged;
 
-    // ────────────── 静态工厂 ──────────────
-
-    /// <summary>
-    /// 创建任务栏嵌入器（同一进程单例）
-    /// </summary>
-    /// <param name="dataSource">数据源回调，返回要在任务栏中显示的项</param>
-    /// <param name="options">配置（null = 默认值）</param>
-    /// <returns>TaskbarEmbedder 实例</returns>
-    /// <exception cref="InvalidOperationException">Win10 下已被其他进程占用时抛出</exception>
-    public static TaskbarEmbedder Create(
+    internal TaskbarEmbedder(
         Func<List<TaskbarItem>> dataSource,
-        TaskbarEmbedOptions? options = null)
+        TaskbarEmbedOptions options,
+        string target)
     {
-        ArgumentNullException.ThrowIfNull(dataSource);
+        _options = options;
 
-        lock (_staticLock)
+        // 构造时应用 LargeMode 字体配置
+        if (_options.LargeMode)
         {
-            // 同一进程已有实例 → 返回已有的
-            if (_instance is { _disposed: false })
-                return _instance;
-
-            // Win10 挤占式只能有一个嵌入者，需要跨进程互斥
-            // Win11 SetParent 挂载，多个进程可以并排
-            Mutex? mutex = null;
-            if (!IsWin11)
-            {
-                mutex = TryAcquireMutex()
-                    ?? throw new InvalidOperationException(
-                        "任务栏嵌入已被其他进程占用。Win10 下同一系统只允许一个进程嵌入任务栏。");
-            }
-
-            options ??= new TaskbarEmbedOptions();
-            if (!IsWin11)
-                options.AlignLeft = false;
-
-            var embedder = new TaskbarEmbedder(dataSource, options, mutex);
-            _instance = embedder;
-            return embedder;
+            _options.Font ??= new TaskbarFontConfig();
+            _options.Font.Size = 10;
+            _options.Font.Bold = true;
+            _options.Font.VerticalPadding = 3;
         }
+
+        _options.TargetMonitor = target;
+        Target = string.IsNullOrEmpty(target) ? "(primary)" : target;
+
+        _form = new Internal.TaskbarForm(dataSource, options);
+
+        // 事件转发
+        _form.RightClicked += (s, e) => _rightClicked?.Invoke(s, e);
+        _form.Clicked += (s, e) => _clicked?.Invoke(s, e);
+        _form.DoubleClicked += (s, e) => _doubleClicked?.Invoke(s, e);
+        _form.HoverChanged += (s, e) => _hoverChanged?.Invoke(s, e);
+
+        _form.Show();
     }
 
-    /// <summary>是否为 Windows 11</summary>
-    public static bool IsWin11 =>
-        Environment.OSVersion.Version.Major == 10 &&
-        Environment.OSVersion.Version.Build >= 22000;
-
     // ────────────── 属性 ──────────────
+
+    /// <summary>显示器设备名</summary>
+    public string Target { get; }
 
     /// <summary>是否已嵌入到任务栏</summary>
     public bool IsEmbedded => !_disposed && !_form.IsDisposed;
@@ -93,16 +57,13 @@ public class TaskbarEmbedder : IDisposable
     /// <summary>嵌入窗体的窗口句柄（用于弹窗等场景）</summary>
     public IntPtr WindowHandle => _form?.IsDisposed == false ? _form.Handle : IntPtr.Zero;
 
-    /// <summary>
-    /// 是否靠左对齐
-    /// Win11 任务栏居中方可用；Win10 强制 false
-    /// </summary>
+    /// <summary>是否靠左对齐（Win11 有效；Win10 强制 false）</summary>
     public bool AlignLeft
     {
         get => _options.AlignLeft;
         set
         {
-            if (!IsWin11) return;
+            if (!TaskbarManager.IsWin11) return;
             _options.AlignLeft = value;
             try { _form.AlignLeft = value; } catch { }
         }
@@ -147,9 +108,7 @@ public class TaskbarEmbedder : IDisposable
         }
     }
 
-    /// <summary>
-    /// 是否启用紧凑模式（false = 整齐：奇偶分列+列宽对齐；true = 紧凑：按内容平衡两行宽度）
-    /// </summary>
+    /// <summary>是否启用紧凑模式</summary>
     public bool CompactMode
     {
         get => _options.CompactMode;
@@ -163,7 +122,7 @@ public class TaskbarEmbedder : IDisposable
 
     // ────────────── 事件 ──────────────
 
-    /// <summary>右键点击事件——右键按下时触发，调用方自行决定弹窗/菜单行为</summary>
+    /// <summary>右键点击事件</summary>
     public event EventHandler? RightClicked
     {
         add => _rightClicked += value;
@@ -184,110 +143,10 @@ public class TaskbarEmbedder : IDisposable
         remove => _clicked -= value;
     }
 
-    /// <summary>悬停状态变化事件——true=悬停触发(延迟400ms后), false=鼠标离开</summary>
+    /// <summary>悬停状态变化事件</summary>
     public event EventHandler<bool>? HoverChanged
     {
         add => _hoverChanged += value;
         remove => _hoverChanged -= value;
-    }
-
-    // ────────────── 构造 ──────────────
-
-    private TaskbarEmbedder(
-        Func<List<TaskbarItem>> dataSource,
-        TaskbarEmbedOptions options,
-        Mutex? instanceMutex)
-    {
-        _options = options;
-        _instanceMutex = instanceMutex;
-
-        // 构造时应用 LargeMode 字体配置（属性 setter 也能做，但构造时不会触发）
-        if (_options.LargeMode)
-        {
-            _options.Font ??= new TaskbarFontConfig();
-            _options.Font.Size = 10;
-            _options.Font.Bold = true;
-            _options.Font.VerticalPadding = 3;
-        }
-
-        _form = new Internal.TaskbarForm(dataSource, options);
-
-        // 事件转发
-        _form.RightClicked += (s, e) => _rightClicked?.Invoke(s, e);
-        _form.Clicked += (s, e) => _clicked?.Invoke(s, e);
-        _form.DoubleClicked += (s, e) => _doubleClicked?.Invoke(s, e);
-        _form.HoverChanged += (s, e) => _hoverChanged?.Invoke(s, e);
-
-        _form.Show();
-
-        // 注册进程退出清理
-        AppDomain.CurrentDomain.ProcessExit += (_, _) => Dispose();
-    }
-
-    // ────────────── 方法 ──────────────
-
-    /// <summary>显示窗口（仅在调用 Hide 后需要重新显示时使用）</summary>
-    public void Show()
-    {
-        if (IsEmbedded) _form.Show();
-    }
-
-    /// <summary>隐藏窗口（不从任务栏分离）</summary>
-    public void Hide()
-    {
-        if (IsEmbedded) _form.Hide();
-    }
-
-    /// <summary>强制刷新内容（立即获取新数据并重绘，不等定时器）</summary>
-    public void ForceRefresh()
-    {
-        if (IsEmbedded)
-        {
-            _form!.ForceTick();
-            _form.Invalidate();
-        }
-    }
-
-    /// <summary>释放资源，恢复任务栏；Win10 下释放互斥锁</summary>
-    public void Dispose()
-    {
-        if (_disposed) return;
-        _disposed = true;
-
-        lock (_staticLock)
-        {
-            if (ReferenceEquals(_instance, this))
-                _instance = null;
-        }
-
-        _form?.Dispose();
-        _instanceMutex?.ReleaseMutex();
-        _instanceMutex?.Dispose();
-    }
-
-    // ────────────── 辅助 ──────────────
-
-    private static Mutex? TryAcquireMutex()
-    {
-        try
-        {
-            var mutex = new Mutex(false, MUTEX_NAME);
-            if (mutex.WaitOne(0, false))
-                return mutex;
-
-            // 已被其他进程占用
-            mutex.Dispose();
-            return null;
-        }
-        catch (AbandonedMutexException)
-        {
-            // 前一个持有者崩溃，我们接替
-            return new Mutex(false, MUTEX_NAME);
-        }
-        catch (UnauthorizedAccessException)
-        {
-            // 权限不足（如终端服务限制），允许继续但不加锁
-            return new Mutex(false, MUTEX_NAME);
-        }
     }
 }

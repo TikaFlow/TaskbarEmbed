@@ -24,13 +24,15 @@ dotnet publish -c Release DemoApp/DemoApp.csproj
 ```csharp
 using TaskbarEmbed;
 
-var embed = TaskbarEmbedder.Create(
-    dataSource: () => new List<TaskbarItem>
-    {
-        new() { Label = "CPU", Value = "45 %" },
-        new() { Label = "温度", Value = "92 °C", Color = "红" },
-        new() { Label = "内存", Value = "7.8 / 16 GB" },
-    });
+var mgr = TaskbarManager.GetOrCreate();
+
+// 主显示器嵌入
+var embed = mgr.Create(null, () => new List<TaskbarItem>
+{
+    new() { Label = "CPU", Value = "45 %" },
+    new() { Label = "温度", Value = "92 °C", Color = "红" },
+    new() { Label = "内存", Value = "7.8 / 16 GB" },
+});
 
 // 订阅鼠标事件
 embed.Clicked += (_, _) => Console.WriteLine("单击");
@@ -57,34 +59,50 @@ Application.Run();
 
 ## API 参考
 
-### `TaskbarEmbedder`——唯一公共类
+### `TaskbarManager`——管理器
 
-#### 创建
+单例类，管理所有 target（显示器）的嵌入窗口。
 
 ```csharp
-var embed = TaskbarEmbedder.Create(dataSource, options?);
+var mgr = TaskbarManager.GetOrCreate();
 ```
 
-| 参数 | 说明 |
+| 方法 | 说明 |
 |------|------|
-| `dataSource` | 数据源回调，返回 `List<TaskbarItem>` |
-| `options` | 可选配置（`TaskbarEmbedOptions`） |
+| `GetOrCreate()` | 获取或创建管理器单例（静态） |
+| `Create(target, dataSource, options?)` | 创建或获取指定 target 的嵌入窗口 |
+| `Get(target)` | 获取指定 target 的嵌入窗口（不存在返回 null） |
+| `Show(embed)` | 显示嵌入窗口 |
+| `Hide(embed)` | 隐藏嵌入窗口 |
+| `ForceRefresh(embed)` | 强制刷新嵌入窗口 |
+| `Dispose(embed)` | 释放指定嵌入窗口 |
+| `DisposeAll()` | 释放所有嵌入窗口 |
 
-- 同进程第二次调用 `Create()` 返回同一实例
-- 跨进程第二个调用者抛出 `InvalidOperationException`
+| 属性 | 说明 |
+|------|------|
+| `IsWin11` | 是否为 Windows 11（静态） |
+
+**创建规则：**
+- 每个 `target`（显示器设备名）进程内单例，重复 `Create` 同一 target 返回同一实例
+- Win10 跨进程全局互斥，第二个进程抛出异常；Win11 允许多进程共存
+- `target = null` 自动解析为主显示器设备名
+
+### `TaskbarEmbedder`——嵌入窗口
+
+每个 target 对应一个嵌入窗口，属性/事件直接操作，生命周期通过 `TaskbarManager` 管理。
 
 #### 属性
 
 | 属性 | 类型 | 说明 |
 |------|------|------|
+| `Target` | `string` | 显示器设备名 |
 | `IsEmbedded` | `bool` | 是否已嵌入 |
 | `AlignLeft` | `bool` | Win11 居左/居右；Win10 无效 |
 | `ClickThrough` | `bool` | 鼠标穿透开关 |
 | `DisplayMode` | `TaskbarDisplayMode` | 当前显示模式 |
 | `LargeMode` | `bool` | 大字模式（字号10+加粗） |
 | `CompactMode` | `bool` | 紧凑模式（false=整齐，true=紧凑） |
-| `WindowHandle` | `IntPtr` | 嵌入窗体句柄（用于弹窗等场景） |
-| `IsWin11` | `bool`（静态） | 是否为 Windows 11 |
+| `WindowHandle` | `IntPtr` | 嵌入窗体句柄 |
 
 #### 事件
 
@@ -96,15 +114,6 @@ var embed = TaskbarEmbedder.Create(dataSource, options?);
 | `HoverChanged` | `EventHandler<bool>` | `true`=悬停触发(延迟400ms)，`false`=鼠标离开 |
 
 所有事件均为原始回调，调用方在回调中自行决定 UI 行为。
-
-#### 方法
-
-| 方法 | 说明 |
-|------|------|
-| `Show()` | 显示窗口 |
-| `Hide()` | 隐藏窗口（不从任务栏分离） |
-| `ForceRefresh()` | 强制刷新内容 |
-| `Dispose()` | 恢复任务栏；Win10 下释放互斥锁 |
 
 ### 数据模型
 
@@ -160,7 +169,7 @@ TaskbarEmbedOptions {
 
 ## 设计理念
 
-整个库只有一个入口类 `TaskbarEmbedder`，没有任何接口、Provider、窗口句柄等抽象。数据源通过 Lambda 注入，所有交互行为通过事件回调自定义。
+两个核心类：`TaskbarManager`（管理器单例）和 `TaskbarEmbedder`（per-target 嵌入窗口）。管理器管理生命周期，嵌入窗口提供属性/事件。数据源通过 Lambda 注入，所有交互行为通过事件回调自定义。
 
 ## License
 

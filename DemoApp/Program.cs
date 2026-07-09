@@ -5,6 +5,7 @@ namespace DemoApp;
 
 internal static class Program
 {
+    private static TaskbarManager? _mgr;
     private static TaskbarEmbedder? _embed;
     private static SynchronizationContext? _uiCtx;
     private static bool _running = true;
@@ -41,7 +42,7 @@ internal static class Program
 
         Application.Run();
         _running = false;
-        _embed?.Dispose();
+        if (_embed != null) _mgr?.Dispose(_embed);
     }
 
     // ═══════════════════════ 按键循环 ═══════════════════════
@@ -85,9 +86,8 @@ internal static class Program
 
         try
         {
-            _embed = TaskbarEmbedder.Create(
-                dataSource: GetDataItems,
-                options: new TaskbarEmbedOptions
+            _mgr = TaskbarManager.GetOrCreate();
+            _embed = _mgr.Create(null, GetDataItems, new TaskbarEmbedOptions
                 {
                     RefreshRate = RefreshRate.Medium,
                     AlignLeft = true,
@@ -115,7 +115,7 @@ internal static class Program
     private static void CmdRemove()
     {
         if (_embed == null) { Feedback("尚未嵌入"); return; }
-        _embed.Dispose();
+        _mgr?.Dispose(_embed);
         _embed = null;
         Feedback("已移除");
     }
@@ -124,7 +124,7 @@ internal static class Program
     {
         if (_embed == null) { Feedback("尚未嵌入"); return; }
         _refreshCount++;
-        _embed.ForceRefresh();
+        _mgr?.ForceRefresh(_embed);
         Feedback($"已强制刷新 #{_refreshCount}");
     }
 
@@ -132,7 +132,7 @@ internal static class Program
     {
         if (_embed == null) { Feedback($"尚未嵌入，无法切换{name}"); return; }
 
-        if (name == "靠左对齐" && !TaskbarEmbedder.IsWin11)
+        if (name == "靠左对齐" && !TaskbarManager.IsWin11)
         {
             Feedback("❌ 靠左对齐仅支持 Windows 11");
             return;
@@ -165,8 +165,8 @@ internal static class Program
             LargeMode = _embed.LargeMode,
         };
 
-        _embed.Dispose();
-        _embed = TaskbarEmbedder.Create(provider, oldOptions);
+        _mgr?.Dispose(_embed);
+        _embed = _mgr!.Create(null, provider, oldOptions);
         _embed.HoverChanged += OnHoverChanged;
         _embed.RightClicked += (_, _) => ShowMenu();
         _embed.Clicked += (_, _) => Feedback("单击事件触发 ✅");
@@ -242,7 +242,7 @@ internal static class Program
             Font = font, Bounds = new Rectangle(0, 38, 160, 30), TextAlign = ContentAlignment.MiddleLeft,
             Cursor = Cursors.Hand,
         };
-        btnExit.Click += (_, _) => { menu.Close(); _embed?.Dispose(); };
+        btnExit.Click += (_, _) => { menu.Close(); if (_embed != null) _mgr?.Dispose(_embed); };
         btnExit.MouseEnter += (_, _) => btnExit.BackColor = Color.FromArgb(60, 60, 60);
         btnExit.MouseLeave += (_, _) => btnExit.BackColor = Color.Transparent;
 

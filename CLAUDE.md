@@ -13,7 +13,8 @@ TaskbarEmbed/
 ├── TaskbarEmbed.sln
 ├── TaskbarEmbed.csproj       # 核心库项目文件
 ├── src/                       # 核心库源码
-│   ├── TaskbarEmbedder.cs     # 唯一公共入口类
+│   ├── TaskbarManager.cs      # 管理器（单例，跨 target 管理）
+├── TaskbarEmbedder.cs     # 嵌入窗口（每个 target 一个实例）
 │   ├── PublicAPI.cs           # 数据模型（TaskbarItem, 选项, 配置）
 │   ├── GlobalUsings.cs
 │   └── Internal/              # 内部实现
@@ -45,30 +46,48 @@ dotnet publish -c Release DemoApp/DemoApp.csproj  # 发布 DemoApp 单文件
 - 目标框架 `net8.0-windows`，平台目标 `x64`
 - 依赖 .NET 8 Desktop Runtime
 
-## 入口类：`TaskbarEmbedder`
+## 公共 API
 
-唯一公共类，定义在 `src/TaskbarEmbedder.cs`。通过静态工厂 `Create` 创建：
+### `TaskbarManager` — 入口管理器
+
+单例类，管理所有 target（显示器）的嵌入窗口。定义在 `src/TaskbarManager.cs`。
 
 ```csharp
-var embed = TaskbarEmbedder.Create(
-    dataSource: () => new List<TaskbarItem> { /* ... */ },
-    options: new TaskbarEmbedOptions { /* ... */ });
+var mgr = TaskbarManager.GetOrCreate();
+
+// 创建嵌入（同一 target 返回同一实例）
+var primary = mgr.Create(null, () => items);      // 主显示器
+var mon2    = mgr.Create(@"\\.\DISPLAY2", () => items2);
+
+primary.Clicked += (_, _) => Console.WriteLine("单击");
+
+mgr.Dispose(primary);   // 释放单个
+mgr.DisposeAll();       // 释放全部
 ```
 
 ### 创建规则
 
-- 同进程第二次调用 `Create()` 返回同一实例
-- 跨进程第二个调用者抛出 `InvalidOperationException`
-- 全局互斥（仅 Win10）通过命名 Mutex `Global\TaskbarEmbed_InstanceLock` 实现
+- `GetOrCreate()` 返回管理器单例
+- 每个 `target`（显示器设备名）进程内单例，重复 `Create` 同一 target 返回已有实例
+- 跨进程：Win10 通过全局命名 Mutex 互斥，第二个进程抛出异常；Win11 允许多进程共存
+- `target = null` 自动解析为主显示器设备名
 
-### 公共 API
+### `TaskbarManager` API
 
 | 类型 | 项目 |
 |------|------|
-| 属性 | `IsEmbedded` / `AlignLeft` / `ClickThrough` / `DisplayMode` / `LargeMode` / `CompactMode` / `WindowHandle` |
+| 静态 | `GetOrCreate()` / `IsWin11` |
+| 管理 | `Create(target, dataSource, options?)` / `Get(target)` |
+| 生命周期 | `Show(embed)` / `Hide(embed)` / `ForceRefresh(embed)` / `Dispose(embed)` / `DisposeAll()` |
+
+### `TaskbarEmbedder` — 嵌入窗口
+
+每个 target 对应一个实例，定义在 `src/TaskbarEmbedder.cs`。属性/事件直接操作，生命周期通过 `TaskbarManager` 管理。
+
+| 类型 | 项目 |
+|------|------|
+| 属性 | `Target` / `IsEmbedded` / `AlignLeft` / `ClickThrough` / `DisplayMode` / `LargeMode` / `CompactMode` / `WindowHandle` |
 | 事件 | `RightClicked` / `Clicked` / `DoubleClicked` / `HoverChanged` |
-| 方法 | `Show()` / `Hide()` / `ForceRefresh()` / `Dispose()` |
-| 静态 | `IsWin11` / `Create()` |
 
 ### 事件签名
 
@@ -91,8 +110,9 @@ var embed = TaskbarEmbedder.Create(
 ### 模块依赖关系
 
 ```
-TaskbarEmbedder (公共入口)
-  └── TaskbarForm (嵌入窗体，继承 Form)
+TaskbarManager (管理器单例)
+  └── TaskbarEmbedder (per-target 嵌入窗口)
+        └── TaskbarForm (嵌入窗体，继承 Form)
         ├── TaskbarWinHelper (策略分发 + 句柄查找 + 系统主题检测)
         │     ├── ITaskbarStrategy (接口)
         │     ├── TaskbarStrategyWin10 (挤占 MSTaskSwWClass)
@@ -120,11 +140,11 @@ TaskbarEmbedder (公共入口)
 
 ### 关键设计决策
 
-1. **静态工厂方法**替代构造函数，`Create()` 内部处理单例逻辑和 Mutex 获取
+1. **`TaskbarManager` 管理器单例** + **`TaskbarEmbedder` per-target 实例**：`GetOrCreate()` 获取管理器，`Create(target)` 管理每个显示器
 2. 数据源通过 **`Func<List<TaskbarItem>>` 回调**注入，无接口约定
 3. **所有鼠标事件均为原始回调**，调用方在回调中自行决定 UI 行为
-4. 跨进程互斥（仅 Win10）：第二个调用者抛出 `InvalidOperationException`；Win11 允许多进程共存
-5. 字体颜色自适应检测 Windows 浅色/深色主题
+4. 跨进程互斥（仅 Win10）：管理器第一次创建时通过全局 Mutex 锁定，后续进程抛出异常；Win11 允许多进程共存
+5. **Per-target 单例**：同一进程内 `Create(target)` 重复调用同一 target 返回已有实例
 6. **Win10 策略**通过挤占 `MSTaskSwWClass` 腾出空间；**Win11 策略**通过 `SetParent` 挂载到 `Shell_TrayWnd`
 7. 悬停检测始终使用坐标轮询（200ms），适应内嵌分层窗口的鼠标事件特性
 8. 单击/双击防误触：双击时设 `_doubleClickFlag`，紧随的 `WM_LBUTTONUP` 匹配到标记后丢弃
