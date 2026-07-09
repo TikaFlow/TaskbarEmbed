@@ -248,7 +248,7 @@ internal class TaskbarForm : Form
         {
             var layout = new HorizontalLayout(_options.Font ?? new TaskbarFontConfig());
             var (rendered, panelWidth) = layout.Build(hasContent, _bizHelper.Height, _options.DisplayMode,
-                verticalArrange: _options.VerticalArrange);
+                compactMode: _options.CompactMode);
 
             Width = panelWidth;
             Height = _bizHelper.Height;

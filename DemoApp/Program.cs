@@ -56,7 +56,7 @@ internal static class Program
                 case ConsoleKey.T:   DoUi(() => CmdToggle("悬浮浮窗",   e => e.TooltipEnabled = !e.TooltipEnabled)); break;
                 case ConsoleKey.D:   DoUi(CmdToggleDisplayMode); break;
                 case ConsoleKey.B:   DoUi(() => CmdToggle("大字模式",   e => e.LargeMode = !e.LargeMode)); break;
-                case ConsoleKey.V:   DoUi(CmdVerticalArrange); break;
+                case ConsoleKey.V:   DoUi(CmdCompactMode); break;
                 case ConsoleKey.X:   DoUi(CmdCycleColor); break;
                 case ConsoleKey.C:   DoUi(CmdShowMenu); break;
                 case ConsoleKey.Q:   _running = false; DoUi(() => Application.Exit()); break;
@@ -162,7 +162,7 @@ internal static class Program
             TooltipEnabled = _embed.TooltipEnabled,
             DisplayMode = _embed.DisplayMode == TaskbarDisplayMode.DualLine
                 ? TaskbarDisplayMode.SingleLine : TaskbarDisplayMode.DualLine,
-            VerticalArrange = _embed.VerticalArrange,
+            CompactMode = _embed.CompactMode,
             LargeMode = _embed.LargeMode,
         };
 
@@ -183,11 +183,11 @@ internal static class Program
         Feedback($"显示模式 → {oldOptions.DisplayMode}");
     }
 
-    private static void CmdVerticalArrange()
+    private static void CmdCompactMode()
     {
         if (_embed == null) { Feedback("尚未嵌入"); return; }
-        _embed.VerticalArrange = !_embed.VerticalArrange;
-        Feedback($"垂直排列 → {(_embed.VerticalArrange ? "开" : "关")}");
+        _embed.CompactMode = !_embed.CompactMode;
+        Feedback($"紧凑模式 → {(_embed.CompactMode ? "开" : "关")}");
     }
 
     private static void CmdCycleColor()
@@ -244,12 +244,12 @@ internal static class Program
         bool alignLeft = embed?.AlignLeft ?? false;
         bool tooltip = embed?.TooltipEnabled ?? false;
         bool large = embed?.LargeMode ?? false;
-        bool vert = embed?.VerticalArrange ?? false;
+        bool compact = embed?.CompactMode ?? false;
 
         sb.AppendLine("TaskbarEmbed 演示");
         sb.AppendLine(new string('─', 52));
         sb.AppendLine($"  状态: {(ok ? "✅ 已嵌入" : "⏸ 未启动")}    显示: {mode}");
-        sb.AppendLine($"  大字: {(ok ? (large ? "开" : "关") : "-")}    垂直: {(ok ? (vert ? "开" : "关") : "-")}    穿透: {(ok ? (clickThru ? "开" : "关") : "-")}");
+        sb.AppendLine($"  大字: {(ok ? (large ? "开" : "关") : "-")}    紧凑: {(ok ? (compact ? "开" : "关") : "-")}    穿透: {(ok ? (clickThru ? "开" : "关") : "-")}");
         sb.AppendLine();
         sb.AppendLine("  操作:");
         sb.AppendLine("    [E] 嵌入");
@@ -259,7 +259,7 @@ internal static class Program
         sb.AppendLine($"    [L] 靠左对齐  ({(alignLeft ? "开" : "关")})  仅 Win11");
         sb.AppendLine($"    [T] 悬浮浮窗  ({(tooltip ? "开" : "关")})");
         sb.AppendLine($"    [B] 大字模式  ({(large ? "开" : "关")})");
-        sb.AppendLine($"    [V] 垂直排列  ({(vert ? "开" : "关")})");
+        sb.AppendLine($"    [V] 紧凑模式  ({(compact ? "开" : "关")})");
         sb.AppendLine($"    [D] 显示切换  ({mode})");
         sb.AppendLine("    [X] 颜色轮询");
         sb.AppendLine("    [C] 右键菜单");

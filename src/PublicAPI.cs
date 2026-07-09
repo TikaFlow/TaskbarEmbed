@@ -133,8 +133,10 @@ public class TaskbarEmbedOptions
     /// <summary>是否启用大字模式（字号 10 + 加粗，默认关闭）</summary>
     public bool LargeMode { get; set; } = false;
 
-    /// <summary>是否启用垂直排列（双行模式下：奇偶项分上下行且列宽对齐，默认开启）</summary>
-    public bool VerticalArrange { get; set; } = true;
+    /// <summary>
+    /// 是否启用紧凑模式（false = 整齐模式：奇偶项分上下行且列宽对齐；true = 紧凑模式：按内容平衡两行宽度）
+    /// </summary>
+    public bool CompactMode { get; set; } = false;
 
     /// <summary>字体配置</summary>
     public TaskbarFontConfig? Font { get; set; }

@@ -26,16 +26,17 @@ internal class HorizontalLayout
     public (List<RenderedItem> RenderedItems, int PanelWidth) Build(
         List<TaskbarItem> items, int taskbarHeight = 32,
         TaskbarDisplayMode mode = TaskbarDisplayMode.DualLine, int maxWidth = 0,
-        bool verticalArrange = true)
+        bool compactMode = false)
     {
         // 过滤无渲染内容的项（ShowLabel=false 且 Value 为空，或标签和数值都为空）
         items = items.Where(HasRenderableContent).ToList();
 
+        // compactMode=true → 紧凑（平衡分割）；false → 整齐（奇偶分列+列宽对齐）
         return mode == TaskbarDisplayMode.SingleLine
             ? BuildSingleLine(items, taskbarHeight, maxWidth)
-            : verticalArrange
-                ? BuildDualLineVA(items, taskbarHeight, maxWidth)
-                : BuildDualLineBalanced(items, taskbarHeight, maxWidth);
+            : compactMode
+                ? BuildDualLineBalanced(items, taskbarHeight, maxWidth)
+                : BuildDualLineVA(items, taskbarHeight, maxWidth);
     }
 
     // ───────────────── 工具方法 ─────────────────

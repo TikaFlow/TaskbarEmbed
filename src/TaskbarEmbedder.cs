@@ -159,15 +159,15 @@ public class TaskbarEmbedder : IDisposable
     }
 
     /// <summary>
-    /// 是否启用垂直排列（双行模式下奇偶分列+列宽对齐，默认开启）
+    /// 是否启用紧凑模式（false = 整齐：奇偶分列+列宽对齐；true = 紧凑：按内容平衡两行宽度）
     /// </summary>
-    public bool VerticalArrange
+    public bool CompactMode
     {
-        get => _options.VerticalArrange;
+        get => _options.CompactMode;
         set
         {
-            if (_options.VerticalArrange == value) return;
-            _options.VerticalArrange = value;
+            if (_options.CompactMode == value) return;
+            _options.CompactMode = value;
             if (IsEmbedded) _form.ForceTick();
         }
     }
