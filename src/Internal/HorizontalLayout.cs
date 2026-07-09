@@ -95,10 +95,10 @@ internal class HorizontalLayout
         if (items.Count == 0) return (rendered, 0);
 
         var font = TaskbarRenderer.GetFont(_fontConfig.Family, _fontConfig.Size, _fontConfig.Bold);
-        // 双行：对齐 LiteMonitor 原有逻辑
-        // 原版：VOff = VerticalPadding(默认2), fixOffset = 1
-        //   Top:    Y = VOff + 1,  H = halfH - VOff
-        //   Bottom: Y = halfH - VOff + 1, H = halfH
+        // 双行布局
+        //   上行: Y = vOff, H = halfH - vOff
+        //   下行: Y = halfH + 2, H = halfH - 2
+        //   vOff 在大字模式为 3px，常规模式为 4px
         int vOff = S(_fontConfig.VerticalPadding);
         int halfH = taskbarHeight / 2;
         int rowH = halfH;

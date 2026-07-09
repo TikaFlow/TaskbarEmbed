@@ -56,6 +56,7 @@ internal static class Program
                 case ConsoleKey.L:   DoUi(() => CmdToggle("靠左对齐",   e => e.AlignLeft = !e.AlignLeft)); break;
                 case ConsoleKey.T:   DoUi(() => CmdToggle("悬浮浮窗",   e => e.TooltipEnabled = !e.TooltipEnabled)); break;
                 case ConsoleKey.D:   DoUi(CmdToggleDisplayMode); break; // D = 双行切换
+                case ConsoleKey.B:   DoUi(() => CmdToggle("大字模式",   e => e.LargeMode = !e.LargeMode)); break;
                 case ConsoleKey.C:   DoUi(CmdShowMenu); break;        // C = 右键菜单
                 case ConsoleKey.Q:   _running = false; DoUi(() => Application.Exit()); break;
                 default:             DoUi(() => Feedback("未知按键")); break;
@@ -139,6 +140,7 @@ internal static class Program
             "鼠标穿透" => _embed.ClickThrough ? "开" : "关",
             "靠左对齐" => _embed.AlignLeft ? "开" : "关",
             "悬浮浮窗" => _embed.TooltipEnabled ? "开" : "关",
+            "大字模式" => _embed.LargeMode ? "开" : "关",
             _ => "",
         };
         Feedback($"{name} → {val}");
@@ -238,7 +240,8 @@ internal static class Program
         sb.AppendLine($"\t[P] 鼠标穿透  {(ok ? (_embed!.ClickThrough ? "[开]" : "[关]") : "")}");
         sb.AppendLine($"\t[L] 靠左对齐  {(ok ? (_embed!.AlignLeft ? "[开]" : "[关]") : "")}  仅 Win11");
         sb.AppendLine($"\t[T] 悬浮浮窗  {(ok ? (_embed!.TooltipEnabled ? "[开]" : "[关]") : "")}");
-        sb.AppendLine($"\t[D] 显示切换  [{mode}]  单行/双行");
+        sb.AppendLine($"\t[B] 大字模式  {(ok ? (_embed!.LargeMode ? "开" : "关") : "")}  字号10+加粗");
+		sb.AppendLine($"\t[D] 显示切换  [{mode}]  单行/双行");
         sb.AppendLine($"\t[F] 强制刷新  (#{_refreshCount})");
         sb.AppendLine($"\t[C] 右键菜单  在窗口上右键查看");
         sb.AppendLine($"\t[Q] 退出");

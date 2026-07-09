@@ -73,7 +73,7 @@ public class TaskbarFontConfig
     public bool Bold { get; set; } = false;
 
     /// <summary>项间距（px）</summary>
-    public int ItemSpacing { get; set; } = 12;
+    public int ItemSpacing { get; set; } = 6;
 
     /// <summary>标签与数值间距（px）</summary>
     public int InnerSpacing { get; set; } = 6;
@@ -137,6 +137,9 @@ public class TaskbarEmbedOptions
 
     /// <summary>目标显示器设备名（null = 自动检测主显示器）</summary>
     public string? TargetMonitor { get; set; }
+
+    /// <summary>是否启用大字模式（字号 10 + 加粗，默认关闭）</summary>
+    public bool LargeMode { get; set; } = false;
 
     /// <summary>字体配置</summary>
     public TaskbarFontConfig? Font { get; set; }

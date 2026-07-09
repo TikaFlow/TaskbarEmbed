@@ -113,6 +113,14 @@ internal class TaskbarForm : Form
     /// <summary>立即执行一次 Tick（获取新数据 → 重新布局 → 重绘）</summary>
     public void ForceTick() => Tick();
 
+    /// <summary>应用大字模式切换（刷新字体 + 重布局）</summary>
+    public void ApplyLargeMode()
+    {
+        TaskbarRenderer.ReloadStyle(_options.Font, _options.Colors);
+        ForceTick();
+        Invalidate();
+    }
+
     protected override void Dispose(bool disposing)
     {
         if (disposing)

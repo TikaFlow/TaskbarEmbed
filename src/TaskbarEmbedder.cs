@@ -133,6 +133,31 @@ public class TaskbarEmbedder : IDisposable
     /// <summary>显示模式（单行/双行）</summary>
     public TaskbarDisplayMode DisplayMode => _options.DisplayMode;
 
+    /// <summary>是否启用大字模式（字号 10 + 加粗）</summary>
+    public bool LargeMode
+    {
+        get => _options.LargeMode;
+        set
+        {
+            if (_options.LargeMode == value) return;
+            _options.LargeMode = value;
+            _options.Font ??= new TaskbarFontConfig();
+            if (value)
+            {
+                _options.Font.Size = 10;
+                _options.Font.Bold = true;
+                _options.Font.VerticalPadding = 3;
+            }
+            else
+            {
+                _options.Font.Size = 9;
+                _options.Font.Bold = false;
+                _options.Font.VerticalPadding = 4;
+            }
+            if (IsEmbedded) _form.ApplyLargeMode();
+        }
+    }
+
     // ────────────── 事件 ──────────────
 
     /// <summary>右键菜单事件——订阅以添加自定义菜单项</summary>
