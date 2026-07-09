@@ -44,7 +44,7 @@ Application.Run();
 ## 功能特性
 
 - **嵌入任务栏**：将窗口挂载到 `Shell_TrayWnd`（Win11）/ `ReBarWindow32`（Win10）
-- **跨进程互斥**：通过命名 Mutex 确保系统全局只有一个嵌入者
+- **跨进程互斥（Win10）**：挤占式嵌入只允许一个进程，通过命名 Mutex 互斥；Win11 多进程可共存
 - **自动恢复**：检测 Explorer 重启，自动重新挂载
 - **三种鼠标事件**：单击、双击、右键——均为原始回调，调用方自行决定 UI 行为
 - **悬停检测**：坐标轮询检测鼠标进入/离开，400ms 延迟触发回调
@@ -104,7 +104,7 @@ var embed = TaskbarEmbedder.Create(dataSource, options?);
 | `Show()` | 显示窗口 |
 | `Hide()` | 隐藏窗口（不从任务栏分离） |
 | `ForceRefresh()` | 强制刷新内容 |
-| `Dispose()` | 恢复任务栏 + 释放互斥锁 |
+| `Dispose()` | 恢复任务栏；Win10 下释放互斥锁 |
 
 ### 数据模型
 
@@ -156,6 +156,7 @@ TaskbarEmbedOptions {
 |------|-------|-------|
 | 嵌入机制 | MoveWindow 挤占 `MSTaskSwWClass` | `SetParent` 挂载到 `Shell_TrayWnd` |
 | 靠左对齐 | ❌ 强制居右 | ✅ 可切换 |
+| 多进程共存 | ❌ 命名 Mutex 互斥 | ✅ 允许多进程 |
 
 ## 设计理念
 

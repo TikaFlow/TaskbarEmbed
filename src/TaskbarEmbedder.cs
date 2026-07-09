@@ -1,31 +1,23 @@
 namespace TaskbarEmbed;
 
 /// <summary>
-/// 任务栏嵌入器——全局唯一，一个进程只能有一个嵌入窗口
-/// 同名进程间通过命名 Mutex 互斥（第二个创建者会得到已占用的错误）
+/// 任务栏嵌入器——同一进程单例
+/// Win10 挤占式嵌入只允许一个进程，通过命名 Mutex 跨进程互斥；Win11 允许多个进程共存
 /// </summary>
 /// <example>
 /// <code>
-/// // 创建（仅需数据源回调，无需接口）
 /// var embed = TaskbarEmbedder.Create(
 ///     dataSource: () => new List&lt;TaskbarItem&gt;
 ///     {
 ///         new() { Label = "CPU", Value = "45%" },
 ///         new() { Label = "MEM", Value = "62%" },
-///     },
-///     tooltipSource: () => GetTooltipGroups()
-/// );
+///     });
 ///
-/// // 控制
-/// embed.ClickThrough = true;
-/// embed.AlignLeft = true;   // Win11 有效，Win10 自动 false
-///
-/// // 事件
-/// embed.BuildContextMenu += (s, e) => { e.Items.Add(...); };
+/// embed.Clicked += (_, _) => Console.WriteLine("单击");
 /// embed.DoubleClicked += (_, _) => Process.Start("taskmgr");
+/// embed.RightClicked += (_, _) => ShowMyMenu();
 ///
-/// // 释放
-/// embed.Dispose();  // 恢复任务栏 + 释放互斥锁
+/// embed.Dispose();  // 恢复任务栏，释放资源
 /// </code>
 /// </example>
 public class TaskbarEmbedder : IDisposable
@@ -50,12 +42,12 @@ public class TaskbarEmbedder : IDisposable
     // ────────────── 静态工厂 ──────────────
 
     /// <summary>
-    /// 创建任务栏嵌入器（全局唯一）
+    /// 创建任务栏嵌入器（同一进程单例）
     /// </summary>
-    /// <param name="dataSource">数据源回调（每秒调用一次），返回要在任务栏中显示的项</param>
+    /// <param name="dataSource">数据源回调，返回要在任务栏中显示的项</param>
     /// <param name="options">配置（null = 默认值）</param>
     /// <returns>TaskbarEmbedder 实例</returns>
-    /// <exception cref="InvalidOperationException">窗口已被其他进程占用时抛出</exception>
+    /// <exception cref="InvalidOperationException">Win10 下已被其他进程占用时抛出</exception>
     public static TaskbarEmbedder Create(
         Func<List<TaskbarItem>> dataSource,
         TaskbarEmbedOptions? options = null)
@@ -68,10 +60,15 @@ public class TaskbarEmbedder : IDisposable
             if (_instance is { _disposed: false })
                 return _instance;
 
-            // 跨进程互斥：尝试获取系统级互斥锁
-            Mutex? mutex = TryAcquireMutex()
-                ?? throw new InvalidOperationException(
-                    "任务栏嵌入已被其他进程占用。同一系统上只允许一个进程嵌入任务栏。");
+            // Win10 挤占式只能有一个嵌入者，需要跨进程互斥
+            // Win11 SetParent 挂载，多个进程可以并排
+            Mutex? mutex = null;
+            if (!IsWin11)
+            {
+                mutex = TryAcquireMutex()
+                    ?? throw new InvalidOperationException(
+                        "任务栏嵌入已被其他进程占用。Win10 下同一系统只允许一个进程嵌入任务栏。");
+            }
 
             options ??= new TaskbarEmbedOptions();
             if (!IsWin11)
@@ -251,7 +248,7 @@ public class TaskbarEmbedder : IDisposable
         }
     }
 
-    /// <summary>释放资源，恢复任务栏，释放互斥锁</summary>
+    /// <summary>释放资源，恢复任务栏；Win10 下释放互斥锁</summary>
     public void Dispose()
     {
         if (_disposed) return;

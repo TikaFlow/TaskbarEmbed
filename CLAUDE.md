@@ -59,7 +59,7 @@ var embed = TaskbarEmbedder.Create(
 
 - 同进程第二次调用 `Create()` 返回同一实例
 - 跨进程第二个调用者抛出 `InvalidOperationException`
-- 全局互斥通过命名 Mutex `Global\TaskbarEmbed_InstanceLock` 实现
+- 全局互斥（仅 Win10）通过命名 Mutex `Global\TaskbarEmbed_InstanceLock` 实现
 
 ### 公共 API
 
@@ -123,7 +123,7 @@ TaskbarEmbedder (公共入口)
 1. **静态工厂方法**替代构造函数，`Create()` 内部处理单例逻辑和 Mutex 获取
 2. 数据源通过 **`Func<List<TaskbarItem>>` 回调**注入，无接口约定
 3. **所有鼠标事件均为原始回调**，调用方在回调中自行决定 UI 行为
-4. 跨进程互斥：第二个调用者抛出 `InvalidOperationException`
+4. 跨进程互斥（仅 Win10）：第二个调用者抛出 `InvalidOperationException`；Win11 允许多进程共存
 5. 字体颜色自适应检测 Windows 浅色/深色主题
 6. **Win10 策略**通过挤占 `MSTaskSwWClass` 腾出空间；**Win11 策略**通过 `SetParent` 挂载到 `Shell_TrayWnd`
 7. 悬停检测始终使用坐标轮询（200ms），适应内嵌分层窗口的鼠标事件特性
