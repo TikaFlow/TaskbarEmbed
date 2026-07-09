@@ -57,8 +57,23 @@ internal static class TaskbarRenderer
         g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
         g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
 
-        foreach (var item in items)
-            DrawItem(g, item, isLightTheme);
+        for (int i = 0; i < items.Count; i++)
+        {
+            DrawItem(g, items[i], isLightTheme);
+
+            // 在同行相邻项之间绘制管道符分隔线
+            if (i < items.Count - 1 && items[i].Bounds.Y == items[i + 1].Bounds.Y)
+            {
+                var a = items[i].Bounds;
+                var b = items[i + 1].Bounds;
+                int midX = (a.Right + b.Left) / 2;
+                Color sepColor = _fixedLabelColor ?? (isLightTheme ? LABEL_LIGHT : LABEL_DARK);
+                var sepRc = new Rectangle(midX - 1, a.Y, 2, a.Height);
+                TextRenderer.DrawText(g, "|", _cachedFont!, sepRc, sepColor,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter |
+                    TextFormatFlags.NoPadding);
+            }
+        }
     }
 
     private static void DrawItem(Graphics g, RenderedItem item, bool isLightTheme)

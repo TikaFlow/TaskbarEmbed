@@ -60,6 +60,22 @@ internal class HorizontalLayout
         return _defaultGap;
     }
 
+    /// <summary>测量管道符 `|` 的宽度</summary>
+    private static int MeasurePipeWidth(Font font) =>
+        TextRenderer.MeasureText("|", font, Size.Empty, TextFormatFlags.NoPadding).Width;
+
+    /// <summary>
+    /// 计算项之间的完整间距（含管道符 `|` 居中）
+    /// ItemSpacing 平分在 | 两侧，奇数则加 1 后平分
+    /// </summary>
+    private int GetItemGap(Font font)
+    {
+        int s = S(_fontConfig.ItemSpacing);
+        int half = (s + 1) / 2;          // 奇数向上取整再平分
+        int pipe = MeasurePipeWidth(font);
+        return half + pipe + half;       // 总间距 = 左侧 + | + 右侧
+    }
+
     private int MeasureItemWidth(TaskbarItem item, Font font, int gap)
     {
         bool showLabel = item.ShowLabel && !string.IsNullOrEmpty(item.Label) && item.Label != " ";
@@ -90,6 +106,7 @@ internal class HorizontalLayout
         int rowH = taskbarHeight - S(padV * 2);
         if (rowH < 14) rowH = taskbarHeight;
 
+        int gap = GetItemGap(font);
         int totalWidth = 0;
         var widths = new int[items.Count];
 
@@ -97,10 +114,10 @@ internal class HorizontalLayout
         {
             for (int i = 0; i < items.Count; i++)
             {
-                int gap = GetEffectiveGap(items[i]);
-                int w = MeasureItemWidth(items[i], font, gap);
+                int itemGap = GetEffectiveGap(items[i]);
+                int w = MeasureItemWidth(items[i], font, itemGap);
                 widths[i] = w;
-                totalWidth += w + (i < items.Count - 1 ? S(_fontConfig.ItemSpacing) : 0);
+                totalWidth += w + (i < items.Count - 1 ? gap : 0);
             }
         }
 
@@ -112,7 +129,7 @@ internal class HorizontalLayout
             for (int i = 0; i < widths.Length; i++)
             {
                 widths[i] = Math.Max(20, (int)(widths[i] * scale));
-                totalWidth += widths[i] + (i < items.Count - 1 ? S(_fontConfig.ItemSpacing) : 0);
+                totalWidth += widths[i] + (i < items.Count - 1 ? gap : 0);
             }
         }
 
@@ -127,7 +144,7 @@ internal class HorizontalLayout
                 ShowLabel = items[i].ShowLabel,
                 Bounds = new Rectangle(x, S(padV), widths[i], rowH),
             });
-            x += widths[i] + S(_fontConfig.ItemSpacing);
+            x += widths[i] + gap;
         }
 
         return (rendered, totalWidth);
@@ -165,12 +182,12 @@ internal class HorizontalLayout
         }
 
         // 两行各自的宽度
-        int spacing = S(_fontConfig.ItemSpacing);
+        int gap = GetItemGap(font);
         int topWidth = 0, botWidth = 0;
         for (int i = 0; i < bestSplit; i++)
-            topWidth += w[i] + (i < bestSplit - 1 ? spacing : 0);
+            topWidth += w[i] + (i < bestSplit - 1 ? gap : 0);
         for (int i = bestSplit; i < n; i++)
-            botWidth += w[i] + (i < n - 1 ? spacing : 0);
+            botWidth += w[i] + (i < n - 1 ? gap : 0);
 
         int panelWidth = Math.Max(topWidth, botWidth);
 
@@ -193,7 +210,7 @@ internal class HorizontalLayout
                 ShowLabel = items[i].ShowLabel,
                 Bounds = new Rectangle(x, vOff, w[i], rowH - vOff),
             });
-            x += w[i] + spacing;
+            x += w[i] + gap;
         }
 
         // 布局：下半部分
@@ -207,7 +224,7 @@ internal class HorizontalLayout
                 ShowLabel = items[i].ShowLabel,
                 Bounds = new Rectangle(x, rowH + S(2), w[i], rowH - S(2)),
             });
-            x += w[i] + spacing;
+            x += w[i] + gap;
         }
 
         return (rendered, panelWidth);
@@ -246,10 +263,10 @@ internal class HorizontalLayout
         }
 
         // 计算总宽度 + 等比缩小
-        int spacing = S(_fontConfig.ItemSpacing);
+        int gap = GetItemGap(font);
         int panelWidth = 0;
         for (int col = 0; col < colCount; col++)
-            panelWidth += colWidths[col] + (col < colCount - 1 ? spacing : 0);
+            panelWidth += colWidths[col] + (col < colCount - 1 ? gap : 0);
 
         if (maxWidth > 0 && panelWidth > maxWidth)
         {
@@ -258,7 +275,7 @@ internal class HorizontalLayout
             for (int col = 0; col < colCount; col++)
             {
                 colWidths[col] = Math.Max(20, (int)(colWidths[col] * scale));
-                panelWidth += colWidths[col] + (col < colCount - 1 ? spacing : 0);
+                panelWidth += colWidths[col] + (col < colCount - 1 ? gap : 0);
             }
         }
 
@@ -278,7 +295,7 @@ internal class HorizontalLayout
                     Bounds = new Rectangle(x, vOff, colWidths[col], rowH - vOff),
                 });
             }
-            x += colWidths[col] + spacing;
+            x += colWidths[col] + gap;
         }
 
         // 下行：奇数位 (1, 3, 5...)
@@ -297,7 +314,7 @@ internal class HorizontalLayout
                     Bounds = new Rectangle(x, rowH + S(2), colWidths[col], rowH - S(2)),
                 });
             }
-            x += colWidths[col] + spacing;
+            x += colWidths[col] + gap;
         }
 
         return (rendered, panelWidth);
