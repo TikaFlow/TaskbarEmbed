@@ -96,6 +96,7 @@ internal static class Program
                     Click = (_, _) => Process.Start("taskmgr") });
                 e.Items.Insert(1, new TaskbarMenuItem { IsSeparator = true });
             };
+            _embed.Clicked += (_, _) => Feedback("单击事件触发 ✅");
             _embed.DoubleClicked += (_, _) =>
             {
                 Feedback("双击触发 → 打开任务管理器");
@@ -174,6 +175,7 @@ internal static class Program
                 Click = (_, _) => Process.Start("taskmgr") });
             e.Items.Insert(1, new TaskbarMenuItem { IsSeparator = true });
         };
+        _embed.Clicked += (_, _) => Feedback("单击事件触发 ✅");
         _embed.DoubleClicked += (_, _) =>
         {
             Feedback("双击触发 → 打开任务管理器");
@@ -265,7 +267,7 @@ internal static class Program
         sb.AppendLine("    [C] 右键菜单");
         sb.AppendLine("    [Q] 退出");
         sb.AppendLine();
-        sb.AppendLine($"  温度颜色: {_colorCycle[_colorIndex]}   双击→任务管理器");
+        sb.AppendLine($"  温度颜色: {_colorCycle[_colorIndex]}   左击→反馈  双击→任务管理器");
 
         if (!string.IsNullOrEmpty(_feedback) && DateTime.Now - _feedbackTime < TimeSpan.FromSeconds(3))
         {

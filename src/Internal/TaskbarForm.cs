@@ -20,9 +20,11 @@ internal class TaskbarForm : Form
     private readonly TaskbarTooltipHelper _tooltipHelper;
     private ContextMenuStrip? _currentMenu;
     private DateTime _lastFindHandleTime = DateTime.MinValue;
+    private bool _doubleClickFlag;   // 双击标记，用于抑制 WM_LBUTTONUP 触发 Clicked
 
     private const int WM_RBUTTONDOWN = 0x0204;
     private const int WM_RBUTTONUP = 0x0205;
+    private const int WM_LBUTTONUP = 0x0202;
     private const int WM_LBUTTONDBLCLK = 0x0203;
 
     public IntPtr TaskbarHandle => _bizHelper.HandleTaskbar;
@@ -36,6 +38,11 @@ internal class TaskbarForm : Form
     /// 双击事件
     /// </summary>
     public event EventHandler? DoubleClicked;
+
+    /// <summary>
+    /// 单击事件
+    /// </summary>
+    public event EventHandler? Clicked;
 
     /// <summary>是否靠左对齐（Win11 有效，Win10 强制 false）</summary>
     public bool AlignLeft
@@ -146,7 +153,20 @@ internal class TaskbarForm : Form
 
         if (m.Msg == WM_LBUTTONDBLCLK)
         {
+            _doubleClickFlag = true;
             DoubleClicked?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
+        if (m.Msg == WM_LBUTTONUP)
+        {
+            if (_doubleClickFlag)
+            {
+                // 双击末端会跟一个 WM_LBUTTONUP，丢弃
+                _doubleClickFlag = false;
+                return;
+            }
+            BeginInvoke(new Action(() => Clicked?.Invoke(this, EventArgs.Empty)));
             return;
         }
 
@@ -198,8 +218,16 @@ internal class TaskbarForm : Form
             ShowContextMenu();
     }
 
+    protected override void OnMouseClick(MouseEventArgs e)
+    {
+        base.OnMouseClick(e);
+        if (e.Button == MouseButtons.Left && !_doubleClickFlag)
+            Clicked?.Invoke(this, EventArgs.Empty);
+    }
+
     protected override void OnMouseDoubleClick(MouseEventArgs e)
     {
+        _doubleClickFlag = true;
         base.OnMouseDoubleClick(e);
         if (e.Button == MouseButtons.Left)
             DoubleClicked?.Invoke(this, EventArgs.Empty);

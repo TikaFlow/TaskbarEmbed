@@ -43,6 +43,7 @@ public class TaskbarEmbedder : IDisposable
 
     // 事件转发
     private EventHandler<TaskbarMenuEventArgs>? _buildContextMenu;
+    private EventHandler? _clicked;
     private EventHandler? _doubleClicked;
 
     // ────────────── 静态工厂 ──────────────
@@ -188,6 +189,13 @@ public class TaskbarEmbedder : IDisposable
         remove => _doubleClicked -= value;
     }
 
+    /// <summary>单击事件</summary>
+    public event EventHandler? Clicked
+    {
+        add => _clicked += value;
+        remove => _clicked -= value;
+    }
+
     // ────────────── 构造 ──────────────
 
     private TaskbarEmbedder(
@@ -212,6 +220,7 @@ public class TaskbarEmbedder : IDisposable
 
         // 事件转发
         _form.BuildContextMenu += (s, e) => _buildContextMenu?.Invoke(s, e);
+        _form.Clicked += (s, e) => _clicked?.Invoke(s, e);
         _form.DoubleClicked += (s, e) => _doubleClicked?.Invoke(s, e);
 
         _form.Show();
