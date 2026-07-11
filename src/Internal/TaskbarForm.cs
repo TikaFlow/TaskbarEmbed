@@ -220,17 +220,12 @@ internal class TaskbarForm : Form
             // ── 布局计算 ──
             if (_bizHelper.IsVertical())
             {
-                var vertItems = hasContent.Select(i => new RenderedItem
-            {
-                Label = i.Label,
-                Value = i.Value,
-                Color = i.Color,
-                ShowLabel = i.ShowLabel,
-            }).ToList();
-
-            _bizHelper.BuildVerticalLayout(vertItems);
-            _renderedItems = vertItems;
-        }
+                // 垂直任务栏空间不足，水平文字渲染不可读，直接隐藏
+                Width = 0;
+                Height = 0;
+                _renderedItems = null;
+                return;
+            }
         else
         {
             var layout = new HorizontalLayout(_options.Font ?? new TaskbarFontConfig());

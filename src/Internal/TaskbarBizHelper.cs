@@ -181,27 +181,4 @@ internal class TaskbarBizHelper
         _winHelper.SetPosition(_hTaskbar, leftScreen, topScreen, panelWidth, _taskbarHeight);
     }
 
-    public void BuildVerticalLayout(List<RenderedItem> items)
-    {
-        int w = _taskbarRect.Width;
-        if (w < 20) w = 60;
-
-        int fontSize = _options.Font?.Size is { } fs ? (int)(fs * 1.5f + 6) : 20;
-        int itemHeight = Math.Max(20, fontSize);
-
-        int inner = _options.Font?.InnerSpacing ?? 6;
-        int margin = Math.Max(0, inner / 2);
-        int contentWidth = w - margin * 2;
-
-        int vPad = _options.Font?.VerticalPadding ?? 4;
-        int y = 0;
-        foreach (var item in items)
-        {
-            item.Bounds = new Rectangle(margin, y, contentWidth, itemHeight);
-            y += itemHeight + vPad;
-        }
-
-        _form.Width = w;
-        _form.Height = y;
     }
-}
