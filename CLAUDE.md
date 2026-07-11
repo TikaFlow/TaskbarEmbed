@@ -11,27 +11,27 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ```
 TaskbarEmbed/
 ├── TaskbarEmbed.sln
-├── TaskbarEmbed.csproj       # 核心库项目文件
+├── TaskbarEmbed.csproj       # 核心库项目文件（net8.0-windows, x64, Library）
 ├── src/                       # 核心库源码
-│   ├── TaskbarManager.cs      # 管理器（单例，跨 target 管理）
-├── TaskbarEmbedder.cs     # 嵌入窗口（每个 target 一个实例）
-│   ├── PublicAPI.cs           # 数据模型（TaskbarItem, 选项, 配置）
+│   ├── TaskbarManager.cs      # 管理器（单例，跨 target 管理，IDisposable）
+│   ├── TaskbarEmbedder.cs     # 嵌入窗口（每个 target 一个实例）
+│   ├── PublicAPI.cs           # 数据模型（TaskbarItem, TaskbarFontConfig, TaskbarColorConfig, 选项/枚举）
 │   ├── GlobalUsings.cs
 │   └── Internal/              # 内部实现
-│       ├── TaskbarForm.cs     # 嵌入窗体（事件透传, 定时刷新, 悬停/点击/右键检测）
-│       ├── TaskbarWinHelper.cs # 策略分发 + 句柄查找 + 系统主题检测
-│       ├── TaskbarBizHelper.cs # 主题色切换 + 窗口定位
-│       ├── ITaskbarStrategy.cs # 策略接口
-│       ├── TaskbarStrategyWin10.cs # Win10：挤占 MSTaskSwWClass
+│       ├── TaskbarForm.cs     # 嵌入窗体（事件透传, 定时刷新, 悬停/点击/右键检测, Explorer 重启恢复）
+│       ├── TaskbarWinHelper.cs # 策略分发 + 句柄查找（多显示器副任务栏）+ 系统主题/Win11居中/小组件检测
+│       ├── TaskbarBizHelper.cs # 主题色切换（自定义背景色支持）+ 窗口定位（水平/垂直任务栏）
+│       ├── ITaskbarStrategy.cs # 策略接口（含 HasInternalLayout 属性）
+│       ├── TaskbarStrategyWin10.cs # Win10：挤占 MSTaskSwWClass（支持垂直任务栏）
 │       ├── TaskbarStrategyWin11.cs # Win11：SetParent 挂载到 Shell_TrayWnd
-│       ├── TaskbarRenderer.cs # 文字渲染（双色 + 系统主题自适应）
-│       ├── HorizontalLayout.cs # 单行/双行布局计算（平衡分割/奇偶分列）
+│       ├── TaskbarRenderer.cs # 文字渲染（双色 + 系统主题自适应 + 管道符 `|` 项间分隔）
+│       ├── HorizontalLayout.cs # 单行/双行布局计算（平衡分割/奇偶分列，DPI 缩放感知）
 │       ├── ColorHelper.cs     # 色名→Color 解析（9 色 + #hex）
 │       ├── TaskbarTooltipHelper.cs # 悬停检测引擎（坐标轮询 + 延迟回调）
 │       └── NativeMethods.cs   # Win32 P/Invoke 声明
 ├── DemoApp/                   # 演示程序
 │   ├── DemoApp.csproj
-│   └── Program.cs
+│   └── Program.cs             # 按键控制：嵌入/移除/穿透/对齐/悬停/大字/紧凑/显示切换/颜色轮询
 ├── README.md
 └── CLAUDE.md
 ```
@@ -80,6 +80,9 @@ mgr.DisposeAll();       // 释放全部
 | 管理 | `Create(target, dataSource, options?)` / `Get(target)` |
 | 生命周期 | `Show(embed)` / `Hide(embed)` / `ForceRefresh(embed)` / `Dispose(embed)` / `DisposeAll()` |
 
+- `GetOrCreate()` 返回管理器单例；首次创建时 Win10 进程尝试全局 Mutex 锁定
+- `IDisposable.Dispose()` 释放全部嵌入窗口 + 释放 Mutex + 清空静态引用
+
 ### `TaskbarEmbedder` — 嵌入窗口
 
 每个 target 对应一个实例，定义在 `src/TaskbarEmbedder.cs`。属性/事件直接操作，生命周期通过 `TaskbarManager` 管理。
@@ -100,8 +103,12 @@ mgr.DisposeAll();       // 释放全部
 
 ### 数据模型（src/PublicAPI.cs）
 
+`PublicAPI.cs` 包含所有公共数据模型：
+
 - `TaskbarItem` — Label / Value / Color（色名或#hex）/ ShowLabel / GapRegular / GapLarge
-- `TaskbarEmbedOptions` — DisplayMode / RefreshRate / ClickThrough / AlignLeft / LargeMode / CompactMode
+- `TaskbarFontConfig` — 字体配置（内部用于 LargeMode 实现，**非独立公共特性**）：Family / Size / Bold / ItemSpacing / InnerSpacing / VerticalPadding
+- `TaskbarColorConfig` — BackgroundHex（背景色, null=跟随系统主题）/ LabelColor（标签文字色, "auto"/色名/#hex, 默认 "auto"）
+- `TaskbarEmbedOptions` — DisplayMode / RefreshRate / ClickThrough / AlignLeft / LargeMode / CompactMode / ManualOffset / TargetMonitor / Font（内部使用）/ Colors
 - `RefreshRate` 枚举 — Fast(500ms) / Medium(1000ms) / Slow(2000ms)
 - `TaskbarDisplayMode` 枚举 — SingleLine / DualLine
 
@@ -110,17 +117,17 @@ mgr.DisposeAll();       // 释放全部
 ### 模块依赖关系
 
 ```
-TaskbarManager (管理器单例)
+TaskbarManager (管理器单例, IDisposable)
   └── TaskbarEmbedder (per-target 嵌入窗口)
         └── TaskbarForm (嵌入窗体，继承 Form)
-        ├── TaskbarWinHelper (策略分发 + 句柄查找 + 系统主题检测)
-        │     ├── ITaskbarStrategy (接口)
-        │     ├── TaskbarStrategyWin10 (挤占 MSTaskSwWClass)
+        ├── TaskbarWinHelper (策略分发 + 句柄查找 + 系统主题/Win11居中/小组件检测)
+        │     ├── ITaskbarStrategy (接口: IsReady / Attach / SetPosition / Restore / GetExpectedParent / HasInternalLayout)
+        │     ├── TaskbarStrategyWin10 (挤占 MSTaskSwWClass，支持垂直任务栏)
         │     └── TaskbarStrategyWin11 (SetParent 挂载到 Shell_TrayWnd)
-        ├── TaskbarBizHelper (布局定位)
-        ├── HorizontalLayout (单行/双行布局计算)
-        ├── TaskbarRenderer (文字渲染 + 系统主题自适应)
-        ├── ColorHelper (色名→Color 解析)
+        ├── TaskbarBizHelper (布局定位 + 主题色切换 + 水平/垂直任务栏适配)
+        ├── HorizontalLayout (单行/双行布局计算 + DPI 缩放感知)
+        ├── TaskbarRenderer (文字渲染 + 系统主题自适应 + 管道符 `|` 项间分隔)
+        ├── ColorHelper (色名→Color 解析 + #hex 解析)
         └── TaskbarTooltipHelper (悬停检测引擎：坐标轮询 + 延迟回调)
 ```
 
@@ -128,13 +135,13 @@ TaskbarManager (管理器单例)
 
 | 文件 | 职责 |
 |------|------|
-| `TaskbarForm.cs` | 嵌入窗口；管理定时器 Tick 循环（刷新→布局→重绘）、事件透传（Clicked/DoubleClicked/RightClicked/HoverChanged）、WndProc 拦截、Explorer 重启自动恢复 |
-| `TaskbarWinHelper.cs` | 根据 OS 版本选择策略；查找 `Shell_TrayWnd` 句柄；DPI / 主题 / 小部件宽度检测 |
-| `TaskbarBizHelper.cs` | 主题色切换（浅色/深色自适应）；窗口位置与大小计算 |
-| `TaskbarStrategyWin10.cs` | Win10：找到 `ReBarWindow32` 下的 `MSTaskSwWClass`，通过 `MoveWindow` 挤占空间 |
+| `TaskbarForm.cs` | 嵌入窗口；管理定时器 Tick 循环（刷新→布局→重绘）、事件透传（Clicked/DoubleClicked/RightClicked/HoverChanged）、WndProc 拦截、Explorer 重启自动恢复、垂直任务栏检测与布局分发 |
+| `TaskbarWinHelper.cs` | 根据 OS 版本选择策略；查找 `Shell_TrayWnd`/`Shell_SecondaryTrayWnd` 句柄（多显示器）；DPI / 主题 / Win11 居中任务栏 / 小组件宽度检测 |
+| `TaskbarBizHelper.cs` | 主题色切换（浅色/深色自适应 + 自定义背景色支持）；窗口位置与大小计算（水平/垂直任务栏适配、Win11 居中偏移、小组件宽度偏移、手动偏移） |
+| `TaskbarStrategyWin10.cs` | Win10：找到 `ReBarWindow32` 下的 `MSTaskSwWClass`，通过 `MoveWindow` 挤占空间（支持水平+垂直任务栏） |
 | `TaskbarStrategyWin11.cs` | Win11：`SetParent` 挂载到 `Shell_TrayWnd`，通过 `SetWindowPos` 定位 |
-| `TaskbarRenderer.cs` | 双色文字渲染（标签左对齐灰字 + 数值右对齐颜色字）；`|` 管道符分隔；系统主题颜色 vs 自定义颜色 |
-| `HorizontalLayout.cs` | 三种布局模式：SingleLine（一行排列）、DualLineBalanced（紧凑：两行宽度平衡）、DualLineVA（整齐：奇偶分列+列宽对齐）；单一项强制单行；管道符预留给 `|` 分隔 |
+| `TaskbarRenderer.cs` | 双色文字渲染（标签左对齐灰字 + 数值右对齐颜色字）；管道符 `|` 在同行的相邻项之间自动分隔；自定义标签色 vs 系统主题颜色；ReloadStyle 支持动态切换字体+颜色配置 |
+| `HorizontalLayout.cs` | 三种布局模式：SingleLine（一行排列）、DualLineBalanced（紧凑：两行宽度平衡分割）、DualLineVA（整齐：奇偶分列+列宽对齐）；单一项强制单行；DPI 缩放感知 |
 | `ColorHelper.cs` | 9 色名→Color 字典（黑/白/红/橙/黄/绿/青/蓝/紫）+ #hex 解析；无效色名返回 null 表示跟随主题 |
 | `TaskbarTooltipHelper.cs` | 悬停检测引擎。始终用坐标轮询（200ms）检测鼠标进入/离开，400ms 延迟后触发回调 |
 
@@ -148,6 +155,13 @@ TaskbarManager (管理器单例)
 6. **Win10 策略**通过挤占 `MSTaskSwWClass` 腾出空间；**Win11 策略**通过 `SetParent` 挂载到 `Shell_TrayWnd`
 7. 悬停检测始终使用坐标轮询（200ms），适应内嵌分层窗口的鼠标事件特性
 8. 单击/双击防误触：双击时设 `_doubleClickFlag`，紧随的 `WM_LBUTTONUP` 匹配到标记后丢弃
+9. **Win10 策略支持垂直任务栏**（任务栏在屏幕左侧/右侧时）：通过跟踪 `_lastSqueezedHeight`（水平时为 `_lastSqueezedWidth`）和原始尺寸恢复机制实现
+10. **多显示器支持**：`TaskbarWinHelper.FindHandles()` 通过 `Screen.DeviceName` 匹配，副显示器查找 `Shell_SecondaryTrayWnd`
+11. **Win11 居中任务栏感知**：`IsCenterAligned()` 读取注册表 `TaskbarAl`，可正确补偿左/右偏移
+12. **Win11 小组件宽度感知**：`GetWidgetsWidth()` 检测 `MicrosoftWindows.Client.WebExperience*` 包是否存在及 `TaskbarDa` 注册表值，自动预留空间
+13. **管道符 `|` 项间分隔**：`TaskbarRenderer.Render()` 在同行相邻项之间自动渲染 `|` 分隔线，间距平分
+14. **字体/颜色配置独立**：`TaskbarFontConfig` 和 `TaskbarColorConfig` 作为可选的独立配置对象，通过 `TaskbarEmbedOptions.Font/Colors` 注入
+15. **自定义背景色**：`TaskbarColorConfig.BackgroundHex` 可设置纯色背景，空值则跟随系统主题
 
 ### Explorer 重启恢复
 

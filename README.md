@@ -45,16 +45,21 @@ Application.Run();
 
 ## 功能特性
 
-- **嵌入任务栏**：将窗口挂载到 `Shell_TrayWnd`（Win11）/ `ReBarWindow32`（Win10）
+- **嵌入任务栏**：将窗口挂载到 `Shell_TrayWnd`（Win11）/ `ReBarWindow32`（Win10），支持多显示器副任务栏
 - **跨进程互斥（Win10）**：挤占式嵌入只允许一个进程，通过命名 Mutex 互斥；Win11 多进程可共存
 - **自动恢复**：检测 Explorer 重启，自动重新挂载
 - **三种鼠标事件**：单击、双击、右键——均为原始回调，调用方自行决定 UI 行为
 - **悬停检测**：坐标轮询检测鼠标进入/离开，400ms 延迟触发回调
 - **点击穿透**：一键切换鼠标穿透模式
 - **位置切换**：Win11 支持居左/居右；Win10 强制居右
+- **手动偏移**：手动微调嵌入位置（px）
 - **三种布局**：单行 / 双行紧凑（内容平衡）/ 双行整齐（奇偶分列+列宽对齐）
-- **大字模式**：一键切换字号+加粗
+- **大字模式**：一键切换字号 10 + 加粗，同时调整垂直内边距
+- **紧凑模式**：双行模式下切换平衡分割 / 奇偶分列
+- **自定义颜色**：支持自定义背景色及标签文字色
 - **9 色 + 自定义色**：内置9种色名（红橙黄绿青蓝紫黑白）+ 支持 #hex 自定义颜色
+- **管道符分隔**：同行项之间自动渲染 `|` 分隔线
+- **垂直任务栏**：任务栏在屏幕左侧/右侧时自动适配布局（Win10；Win11 暂不支持）
 - **自动主题适配**：浅色/深色主题自动切换文字配色
 
 ## API 参考
@@ -122,10 +127,16 @@ var mgr = TaskbarManager.GetOrCreate();
 TaskbarItem {
     string? Label,          // 标签文字
     string? Value,          // 数值文字
-    string? Color,          // 颜色 — 色名(红/橙/黄/绿/青/蓝/紫/黑/白)或#hex；null=跟随主题
+    string? Color,          // 颜色 — 色名(红/橙/黄/绿/青/蓝/紫/黑/白)或#hex；null/"auto"=跟随主题
     bool ShowLabel = true,  // 是否显示标签
-    int? GapRegular,        // 常规模式标签与数值间距
+    int? GapRegular,        // 常规模式标签与数值间距（需与 GapLarge 同时设置）
     int? GapLarge,          // 大字模式标签与数值间距（需>=GapRegular）
+}
+
+// 颜色配置（可选，通过 TaskbarEmbedOptions.Colors 注入）
+TaskbarColorConfig {
+    string? BackgroundHex,   // 背景色 #hex（null = 自动跟随系统主题）
+    string? LabelColor = "auto",  // 标签色 — "auto"、色名 或 #hex
 }
 
 // 刷新速率
@@ -140,8 +151,11 @@ TaskbarEmbedOptions {
     DisplayMode = DualLine,     // 显示模式
     ClickThrough = false,       // 鼠标穿透
     AlignLeft = true,           // 靠左（Win10 自动 false）
-    LargeMode = false,          // 大字模式
+    LargeMode = false,          // 大字模式（字号10+加粗）
     CompactMode = false,        // 紧凑模式
+    ManualOffset = 0,           // 手动偏移（px）
+    TargetMonitor = null,       // 目标显示器（null = 主显示器）
+    Colors = null,              // 颜色配置（TaskbarColorConfig）
 }
 ```
 
@@ -159,13 +173,26 @@ TaskbarEmbedOptions {
 
 设置 `Color = "auto"` 或 `null` 时，数值颜色跟随标签文字色（即主题自适应）。
 
+### 标签文字色
+
+通过 `TaskbarColorConfig.LabelColor` 配置（默认 `"auto"`）：
+- `"auto"` 或 `null` → 跟随系统主题（浅色近黑、深色近白）
+- 色名或 `#hex` → 固定颜色，不受主题切换影响
+
+### 背景色
+
+通过 `TaskbarColorConfig.BackgroundHex` 配置：
+- `null` → 自适应跟随系统主题
+- `#hex` 值 → 固定纯色背景
+
 ### Win10 vs Win11
 
 | 特征 | Win10 | Win11 |
 |------|-------|-------|
-| 嵌入机制 | MoveWindow 挤占 `MSTaskSwWClass` | `SetParent` 挂载到 `Shell_TrayWnd` |
+| 嵌入机制 | 挤占 `MSTaskSwWClass` 腾出空间 | `SetParent` 挂载到 `Shell_TrayWnd` |
 | 靠左对齐 | ❌ 强制居右 | ✅ 可切换 |
-| 多进程共存 | ❌ 命名 Mutex 互斥 | ✅ 允许多进程 |
+| 垂直任务栏 | ✅ 支持 | ❌ 暂不支持 |
+| 多进程共存 | ❌ 互斥 | ✅ 允许多进程 |
 
 ## 设计理念
 
