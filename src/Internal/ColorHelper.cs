@@ -10,15 +10,15 @@ internal static class ColorHelper
     // 9 色调色板（自定义色系）
     private static readonly Dictionary<string, Color> Named = new(StringComparer.OrdinalIgnoreCase)
     {
-        { "黑", Color.FromArgb(0x13, 0x13, 0x13) },
-        { "白", Color.FromArgb(0xF9, 0xF9, 0xF9) },
-        { "红", Color.FromArgb(0xFF, 0x1B, 0x6A) },
-        { "橙", Color.FromArgb(0xFF, 0x6F, 0x1B) },
-        { "黄", Color.FromArgb(0xFF, 0xD8, 0x1B) },
-        { "绿", Color.FromArgb(0x2A, 0xFF, 0x1B) },
-        { "青", Color.FromArgb(0x1B, 0xE9, 0xFF) },
-        { "蓝", Color.FromArgb(0x1B, 0xA2, 0xFF) },
-        { "紫", Color.FromArgb(0xA0, 0x1B, 0xFF) },
+        { "黑", Color.FromArgb(0x1C, 0x1C, 0x1C) },
+        { "白", Color.FromArgb(0xFC, 0xFC, 0xFC) },
+        { "红", Color.FromArgb(0xFC, 0x2C, 0x6C) },
+        { "橙", Color.FromArgb(0xFC, 0x6C, 0x2C) },
+        { "黄", Color.FromArgb(0xFC, 0xFC, 0x2C) },
+        { "绿", Color.FromArgb(0x2C, 0xCC, 0x2C) },
+        { "青", Color.FromArgb(0x1C, 0xFC, 0xFC) },
+        { "蓝", Color.FromArgb(0x2C, 0xAC, 0xFC) },
+        { "紫", Color.FromArgb(0xCC, 0x2C, 0xFC) },
     };
 
     /// <summary>
