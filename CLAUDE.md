@@ -93,9 +93,9 @@ mgr.DisposeAll();           // 释放全部
 | 类型 | 项目 |
 |------|------|
 | 属性（只读） | `Target` / `IsEmbedded` / `WindowHandle` |
-| 属性（配置读写） | `AlignLeft` / `ClickThrough` / `DisplayMode` / `LargeMode` / `CompactMode` |
+| 属性（配置读写） | `AlignLeft` / `ClickThrough` / `DisplayMode` / `LargeMode` / `CompactMode` / `AutoRefresh` |
 | 属性（样式读写） | `LabelColor` / `ValueColor` / `ItemSpacing` / `InnerSpacing` |
-| 方法 | `Show()` / `Hide()` / `ForceRefresh()` / `Dispose()` |
+| 方法 | `Show()` / `Hide()` / `ReRender()` / `Dispose()` |
 | 事件 | `RightClicked` / `Clicked` / `DoubleClicked` / `HoverChanged` |
 
 ### 事件签名
@@ -111,7 +111,7 @@ mgr.DisposeAll();           // 释放全部
 
 `PublicAPI.cs` 包含所有公共数据模型：
 
-- **`TaskbarItem`** — 数据项：Label / Value / **LabelColor** / **ValueColor**（替换旧 Color）/ ShowLabel / **InnerSpacing**（替换 GapRegular/GapLarge）
+- **`TaskbarItem`** — 数据项：Label / Value / **LabelColor** / **ValueColor** / ShowLabel / **InnerSpacing**
 - **`TaskbarStyle`** — 视觉样式三层继承：LabelColor（标签文字色）/ ValueColor（数值文字色）/ ItemSpacing（项间距）/ InnerSpacing（标签-值间距）
 - **`TaskbarEmbedOptions`** — 行为配置（无样式继承）：DisplayMode / RefreshRate / ClickThrough / AlignLeft / LargeMode / CompactMode
 - `RefreshRate` 枚举 — Fast(500ms) / Medium(1000ms) / Slow(2000ms)
@@ -171,5 +171,5 @@ TaskbarManager (管理器单例, IDisposable)
 
 ### Explorer 重启恢复
 
-`TaskbarForm.Tick()` 每次循环检测任务栏句柄有效性。若无效且距上次检测 >2 秒，执行：
+`TaskbarForm.Render()` 每次循环检测任务栏句柄有效性。若无效且距上次检测 >2 秒，执行：
 `FindHandles()` → `CreateHandle()`（若句柄已销毁） → `AttachToTaskbar()` → `CheckTheme(true)`（重设透明色键）

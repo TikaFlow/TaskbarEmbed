@@ -78,6 +78,9 @@ public class TaskbarEmbedder
 
     // ────────────── 配置属性（读写） ──────────────
 
+    /// <summary>是否自动刷新——样式属性修改后立即调用 ReRender（默认 false）</summary>
+    public bool AutoRefresh { get; set; }
+
     /// <summary>是否靠左对齐（Win11 有效；Win10 强制 false）</summary>
     public bool AlignLeft
     {
@@ -109,7 +112,7 @@ public class TaskbarEmbedder
         {
             if (_options.DisplayMode == value) return;
             _options.DisplayMode = value;
-            if (IsEmbedded) _form.ForceTick();
+            if (IsEmbedded) _form.Render();
         }
     }
 
@@ -133,7 +136,7 @@ public class TaskbarEmbedder
         {
             if (_options.CompactMode == value) return;
             _options.CompactMode = value;
-            if (IsEmbedded) _form.ForceTick();
+            if (IsEmbedded) _form.Render();
         }
     }
 
@@ -147,6 +150,7 @@ public class TaskbarEmbedder
         {
             _labelColor = value ?? "auto";
             _form?.UpdateStyle(_labelColor, _valueColor, _itemSpacing, _innerSpacing);
+            if (AutoRefresh) ReRender();
         }
     }
 
@@ -158,6 +162,7 @@ public class TaskbarEmbedder
         {
             _valueColor = value;
             _form?.UpdateStyle(_labelColor, _valueColor, _itemSpacing, _innerSpacing);
+            if (AutoRefresh) ReRender();
         }
     }
 
@@ -169,7 +174,7 @@ public class TaskbarEmbedder
         {
             if (_itemSpacing == value) return;
             _itemSpacing = Math.Max(1, value);
-            if (IsEmbedded) _form.ForceTick();
+            if (IsEmbedded) _form.Render();
         }
     }
 
@@ -181,7 +186,7 @@ public class TaskbarEmbedder
         {
             if (_innerSpacing == value) return;
             _innerSpacing = Math.Max(1, value);
-            if (IsEmbedded) _form.ForceTick();
+            if (IsEmbedded) _form.Render();
         }
     }
 
@@ -232,14 +237,7 @@ public class TaskbarEmbedder
     }
 
     /// <summary>强制刷新（重新获取数据 + 重新布局 + 重绘）</summary>
-    public void ForceRefresh()
-    {
-        if (!_disposed && !_form.IsDisposed)
-        {
-            _form.ForceTick();
-            _form.Invalidate();
-        }
-    }
+    public void ReRender() => _form.Render();
 
     /// <summary>释放此嵌入窗口（自动从管理器解引用）</summary>
     public void Dispose()

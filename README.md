@@ -30,7 +30,7 @@ var mgr = TaskbarManager.GetOrCreate();
 var embed = mgr.Create(null, () => new List<TaskbarItem>
 {
     new() { Label = "CPU", Value = "45 %" },
-    new() { Label = "温度", Value = "92 °C", Color = "红" },
+    new() { Label = "温度", Value = "92 °C", ValueColor = "红" },
     new() { Label = "内存", Value = "7.8 / 16 GB" },
 });
 
@@ -52,15 +52,18 @@ Application.Run();
 - **悬停检测**：坐标轮询检测鼠标进入/离开，400ms 延迟触发回调
 - **点击穿透**：一键切换鼠标穿透模式
 - **位置切换**：Win11 支持居左/居右；Win10 强制居右
-- **手动偏移**：手动微调嵌入位置（px）
 - **三种布局**：单行 / 双行紧凑（内容平衡）/ 双行整齐（奇偶分列+列宽对齐）
 - **大字模式**：一键切换字号 10 + 加粗，同时调整垂直内边距
 - **紧凑模式**：双行模式下切换平衡分割 / 奇偶分列
-- **自定义颜色**：支持自定义背景色及标签文字色
-- **9 色 + 自定义色**：内置9种色名（红橙黄绿青蓝紫黑白）+ 支持 #hex 自定义颜色
+- **自动刷新**：样式属性修改后立即 `ReRender`，无需等待计时器
+- **9 色 + 自定义色**：内置 9 种色名（红橙黄绿青蓝紫黑白）+ 支持 #hex 自定义颜色
+- **三层样式继承**：Manager 默认样式 → Embed 创建覆盖 → Item 级 per-item 覆盖，null = 继承上一层
 - **管道符分隔**：同行项之间自动渲染 `|` 分隔线
 - **垂直任务栏**：检测到任务栏非水平时自动隐藏嵌入窗口，恢复水平后自动重现
-- **自动主题适配**：浅色/深色主题自动切换文字配色
+- **自动主题适配**：浅色/深色主题自动切换文字颜色
+- **文字色/数值色独立配置**：每项标签色和数值色可分别设置
+- **字体固定跟随系统**：使用 `Microsoft YaHei UI`，大小/粗细仅由大字模式控制
+- **背景色自动跟随主题**：无配置接口，始终随系统浅色/深色主题切换
 
 ## API 参考
 
@@ -75,12 +78,9 @@ var mgr = TaskbarManager.GetOrCreate();
 | 方法 | 说明 |
 |------|------|
 | `GetOrCreate()` | 获取或创建管理器单例（静态） |
-| `Create(target, dataSource, options?)` | 创建或获取指定 target 的嵌入窗口 |
+| `Create(target, dataSource, options?, style?)` | 创建或获取指定 target 的嵌入窗口 |
 | `Get(target)` | 获取指定 target 的嵌入窗口（不存在返回 null） |
-| `Show(embed)` | 显示嵌入窗口 |
-| `Hide(embed)` | 隐藏嵌入窗口 |
-| `ForceRefresh(embed)` | 强制刷新嵌入窗口 |
-| `Dispose(embed)` | 释放指定嵌入窗口 |
+| `SetDefaultStyle(TaskbarStyle)` | 设置全局默认样式模板，仅影响之后创建的 embed |
 | `DisposeAll()` | 释放所有嵌入窗口 |
 
 | 属性 | 说明 |
@@ -94,70 +94,70 @@ var mgr = TaskbarManager.GetOrCreate();
 
 ### `TaskbarEmbedder`——嵌入窗口
 
-每个 target 对应一个嵌入窗口，属性/事件直接操作，生命周期通过 `TaskbarManager` 管理。
+每个 target 对应一个嵌入窗口，属性/事件直接操作。
 
-#### 属性
+| 类型 | 项目 |
+|------|------|
+| 属性（只读） | `Target` / `IsEmbedded` / `WindowHandle` |
+| 属性（配置读写） | `AlignLeft` / `ClickThrough` / `DisplayMode` / `LargeMode` / `CompactMode` / `AutoRefresh` |
+| 属性（样式读写） | `LabelColor` / `ValueColor` / `ItemSpacing` / `InnerSpacing` |
+| 方法 | `Show()` / `Hide()` / `ReRender()` / `Dispose()` |
+| 事件 | `RightClicked` / `Clicked` / `DoubleClicked` / `HoverChanged` |
 
-| 属性 | 类型 | 说明 |
-|------|------|------|
-| `Target` | `string` | 显示器设备名 |
-| `IsEmbedded` | `bool` | 是否已嵌入 |
-| `AlignLeft` | `bool` | Win11 居左/居右；Win10 无效 |
-| `ClickThrough` | `bool` | 鼠标穿透开关 |
-| `DisplayMode` | `TaskbarDisplayMode` | 当前显示模式 |
-| `LargeMode` | `bool` | 大字模式（字号10+加粗） |
-| `CompactMode` | `bool` | 紧凑模式（false=整齐，true=紧凑） |
-| `WindowHandle` | `IntPtr` | 嵌入窗体句柄 |
+#### 事件签名
 
-#### 事件
-
-| 事件 | 签名 | 说明 |
-|------|------|------|
+| 事件 | 签名 | 触发时机 |
+|------|------|---------|
 | `Clicked` | `EventHandler` | 左键单击（双击时自动抑制误触） |
 | `DoubleClicked` | `EventHandler` | 左键双击 |
 | `RightClicked` | `EventHandler` | 右键按下 |
-| `HoverChanged` | `EventHandler<bool>` | `true`=悬停触发(延迟400ms)，`false`=鼠标离开 |
+| `HoverChanged` | `EventHandler<bool>` | `true`=悬停触发(400ms延迟后)，`false`=鼠标离开 |
 
 所有事件均为原始回调，调用方在回调中自行决定 UI 行为。
 
 ### 数据模型
 
 ```csharp
+// 视觉样式（三层继承：Manager → Create(style?) → Item 属性）
+TaskbarStyle {
+    string? LabelColor,     // 标签色 — null = "auto" = 主题黑白
+    string? ValueColor,     // 数值色 — null = 跟随 LabelColor
+    int?    ItemSpacing,    // 项间距 — null = 6
+    int?    InnerSpacing,   // 标签-值间距 — null = 6
+}
+
 // 任务栏显示项
 TaskbarItem {
     string? Label,          // 标签文字
     string? Value,          // 数值文字
-    string? Color,          // 颜色 — 色名(红/橙/黄/绿/青/蓝/紫/黑/白)或#hex；null/"auto"=跟随主题
+    string? LabelColor,     // 标签色 — null = 继承 embed.LabelColor
+    string? ValueColor,     // 数值色 — null = 继承 embed.ValueColor
     bool ShowLabel = true,  // 是否显示标签
-    int? GapRegular,        // 常规模式标签与数值间距（需与 GapLarge 同时设置）
-    int? GapLarge,          // 大字模式标签与数值间距（需>=GapRegular）
+    int? InnerSpacing,      // 标签-值间距 — null = 继承 embed.InnerSpacing
 }
 
-// 颜色配置（可选，通过 TaskbarEmbedOptions.Colors 注入）
-TaskbarColorConfig {
-    string? BackgroundHex,   // 背景色 #hex（null = 自动跟随系统主题）
-    string? LabelColor = "auto",  // 标签色 — "auto"、色名 或 #hex
-}
-
-// 刷新速率
 enum RefreshRate { Fast=500, Medium=1000, Slow=2000 }
-
-// 显示模式
 enum TaskbarDisplayMode { SingleLine, DualLine }
 
-// 嵌入选项
+// 行为配置（无样式继承）
 TaskbarEmbedOptions {
-    RefreshRate = Medium,       // 刷新速率
     DisplayMode = DualLine,     // 显示模式
+    RefreshRate = Medium,       // 刷新速率
     ClickThrough = false,       // 鼠标穿透
     AlignLeft = true,           // 靠左（Win10 自动 false）
-    LargeMode = false,          // 大字模式（字号10+加粗）
+    LargeMode = false,          // 大字模式（字号 10 + 加粗）
     CompactMode = false,        // 紧凑模式
-    ManualOffset = 0,           // 手动偏移（px）
-    TargetMonitor = null,       // 目标显示器（null = 主显示器）
-    Colors = null,              // 颜色配置（TaskbarColorConfig）
 }
 ```
+
+### 色值解析链
+
+```
+item.LabelColor → embed.LabelColor → "auto" → 主题黑/白
+item.ValueColor → embed.ValueColor → embed.LabelColor → 主题黑/白
+```
+
+`"auto"` 或 `null` = 跟随主题（浅色深灰、深色近白）。无效色名自动降级到主题色。
 
 ### 颜色系统
 
@@ -171,20 +171,6 @@ TaskbarEmbedOptions {
 | 青 | `#1BE9FF` | 蓝 | `#1BA2FF` |
 | 紫 | `#A01BFF` | | |
 
-设置 `Color = "auto"` 或 `null` 时，数值颜色跟随标签文字色（即主题自适应）。
-
-### 标签文字色
-
-通过 `TaskbarColorConfig.LabelColor` 配置（默认 `"auto"`）：
-- `"auto"` 或 `null` → 跟随系统主题（浅色近黑、深色近白）
-- 色名或 `#hex` → 固定颜色，不受主题切换影响
-
-### 背景色
-
-通过 `TaskbarColorConfig.BackgroundHex` 配置：
-- `null` → 自适应跟随系统主题
-- `#hex` 值 → 固定纯色背景
-
 ### Win10 vs Win11
 
 | 特征 | Win10 | Win11 |
@@ -197,6 +183,8 @@ TaskbarEmbedOptions {
 ## 设计理念
 
 两个核心类：`TaskbarManager`（管理器单例）和 `TaskbarEmbedder`（per-target 嵌入窗口）。管理器管理生命周期，嵌入窗口提供属性/事件。数据源通过 Lambda 注入，所有交互行为通过事件回调自定义。
+
+样式采用三层继承：`Manager.SetDefaultStyle → Create(style?) 覆盖 → Item 属性覆盖`，null 值表示继承上一层。行为配置（`TaskbarEmbedOptions`）各层独立，无继承。
 
 ## License
 

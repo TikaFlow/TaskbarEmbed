@@ -13,6 +13,7 @@ internal static class Program
     private static DateTime _feedbackTime;
     private static int _refreshCount;
     private static string _lastOutput = "";
+    private static bool _autoRefresh;
 
     // 演示开关
     private static bool _hoverEnabled;
@@ -67,6 +68,7 @@ internal static class Program
                 case ConsoleKey.B:   DoUi(() => CmdToggle("大字模式",   e => e.LargeMode = !e.LargeMode)); break;
                 case ConsoleKey.V:   DoUi(CmdCompactMode); break;
                 case ConsoleKey.X:   DoUi(CmdCycleColor); break;
+                case ConsoleKey.A:   DoUi(() => CmdToggleAutoRefresh()); break;
                 case ConsoleKey.Q:   _running = false; DoUi(() => Application.Exit()); break;
                 default:             DoUi(() => Feedback("未知按键")); break;
             }
@@ -118,7 +120,7 @@ internal static class Program
     {
         if (_embed == null) { Feedback("尚未嵌入"); return; }
         _refreshCount++;
-        _embed.ForceRefresh();
+        _embed.ReRender();
         Feedback($"已强制刷新 #{_refreshCount}");
     }
 
@@ -164,6 +166,13 @@ internal static class Program
     {
         _colorIndex = (_colorIndex + 1) % _colorCycle.Length;
         Feedback($"温度颜色 → {_colorCycle[_colorIndex]}");
+    }
+
+    private static void CmdToggleAutoRefresh()
+    {
+        _autoRefresh = !_autoRefresh;
+        if (_embed != null) _embed.AutoRefresh = _autoRefresh;
+        Feedback($"自动刷新 → {(_autoRefresh ? "开" : "关")}");
     }
 
     private static void ShowMenu()
@@ -328,12 +337,12 @@ internal static class Program
         bool alignLeft = embed?.AlignLeft ?? false;
         bool large = embed?.LargeMode ?? false;
         bool compact = embed?.CompactMode ?? false;
-
+        bool auto = _autoRefresh;
         sb.AppendLine("TaskbarEmbed 演示");
         sb.AppendLine(new string('─', 52));
         sb.AppendLine($"  状态: {(ok ? "✅ 已嵌入" : "⏸ 未启动")}    显示: {mode}");
         sb.AppendLine($"  大字: {(ok ? (large ? "开" : "关") : "-")}    紧凑: {(ok ? (compact ? "开" : "关") : "-")}    穿透: {(ok ? (clickThru ? "开" : "关") : "-")}");
-        sb.AppendLine($"  悬停: {(ok ? (_hoverEnabled ? "🟢" : "⚫") : "-")}    右键: {(ok ? (_rightClickEnabled ? "开" : "关") : "-")}");
+        sb.AppendLine($"  悬停: {(ok ? (_hoverEnabled ? "🟢" : "⚫") : "-")}    右键: {(ok ? (_rightClickEnabled ? "开" : "关") : "-")}    自动: {(ok ? (auto ? "开" : "关") : "-")}");
         sb.AppendLine();
         sb.AppendLine("  操作:");
         sb.AppendLine("    [E] 嵌入     [R] 移除");
@@ -346,6 +355,7 @@ internal static class Program
         sb.AppendLine($"    [V] 紧凑模式  ({(compact ? "开" : "关")})");
         sb.AppendLine($"    [D] 显示切换  ({mode})");
         sb.AppendLine("    [X] 颜色轮询");
+        sb.AppendLine($"    [A] 自动刷新  ({_autoRefresh,5})");
         sb.AppendLine("    [Q] 退出");
         sb.AppendLine();
         sb.AppendLine($"  温度颜色: {_colorCycle[_colorIndex]}   左击→弹窗  双击→任务管理器");

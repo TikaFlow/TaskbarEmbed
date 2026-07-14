@@ -91,7 +91,7 @@ internal class TaskbarForm : Form
         _winHelper.ApplyLayeredStyle(_bizHelper.TransparentKey, _options.ClickThrough);
 
         _timer.Interval = (int)_options.RefreshRate;
-        _timer.Tick += (_, __) => Tick();
+        _timer.Tick += (_, __) => Render();
         _timer.Start();
 
         _tooltipHelper = new TaskbarTooltipHelper(this, hovering => HoverChanged?.Invoke(this, hovering));
@@ -99,7 +99,7 @@ internal class TaskbarForm : Form
         // 初始化字体 + 颜色
         ReloadRenderer();
 
-        Tick();
+        Render();
     }
 
     /// <summary>刷新 renderer 的字体和颜色配置（大字模式变化 + 样式变化时调用）</summary>
@@ -133,14 +133,11 @@ internal class TaskbarForm : Form
         _bizHelper.CheckTheme(true);
     }
 
-    /// <summary>立即执行一次 Tick（获取新数据 → 重新布局 → 重绘）</summary>
-    public void ForceTick() => Tick();
-
     /// <summary>应用大字模式切换（刷新字体 + 重布局）</summary>
     public void ApplyLargeMode()
     {
         ReloadRenderer();
-        ForceTick();
+        Render();
         Invalidate();
     }
 
@@ -210,7 +207,8 @@ internal class TaskbarForm : Form
             DoubleClicked?.Invoke(this, EventArgs.Empty);
     }
 
-    private void Tick()
+    /// <summary>执行一次完整刷新循环（获取数据 → 布局 → 重绘），计时器与 ReRender 共用</summary>
+    internal void Render()
     {
         try
         {

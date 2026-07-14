@@ -110,7 +110,7 @@ internal class TaskbarBizHelper
                     bottomLimit = trayRect.Top;
             }
 
-            topScreen = bottomLimit - _form.Height;  // ManualOffset removed (0)
+            topScreen = bottomLimit - _form.Height;
             if (topScreen < _taskbarRect.Top) topScreen = _taskbarRect.Top;
 
             _winHelper.SetPosition(_hTaskbar, leftScreen, topScreen, _taskbarRect.Width, _form.Height);
@@ -124,9 +124,9 @@ internal class TaskbarBizHelper
         bool isPrimary = currentScreen.Primary;
 
         int rawWidgetWidth = TaskbarWinHelper.GetWidgetsWidth();
-        int leftModeTotalOffset = rawWidgetWidth;                     // ManualOffset 移除
+        int leftModeTotalOffset = rawWidgetWidth;
         int sysRightAvoid = sysCentered ? 0 : rawWidgetWidth;
-        int rightModeTotalOffset = sysRightAvoid;                     // ManualOffset 移除
+        int rightModeTotalOffset = sysRightAvoid;
 
         int timeWidth = _winHelper.IsWin11 ? 90 : 0;
 
