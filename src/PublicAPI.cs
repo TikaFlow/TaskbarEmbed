@@ -93,3 +93,21 @@ public class TaskbarEmbedOptions
     /// </summary>
     public bool CompactMode { get; set; } = false;
 }
+
+/// <summary>悬停状态事件参数</summary>
+public class HoverChangedEventArgs : EventArgs
+{
+    /// <summary>是否处于悬停状态</summary>
+    public bool IsHovering { get; }
+    /// <summary>当前鼠标屏幕坐标（悬停中每 100ms 更新）</summary>
+    public Point CursorPosition { get; }
+
+    /// <summary>悬停状态事件参数</summary>
+    /// <param name="isHovering">是否处于悬停状态</param>
+    /// <param name="cursorPosition">当前鼠标屏幕坐标（悬停中每 100ms 更新）</param>
+    public HoverChangedEventArgs(bool isHovering, Point cursorPosition)
+    {
+        IsHovering = isHovering;
+        CursorPosition = cursorPosition;
+    }
+}

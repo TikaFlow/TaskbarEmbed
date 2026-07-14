@@ -35,8 +35,8 @@ internal class TaskbarForm : Form
     /// <summary>右键点击事件——右键释放时触发，调用方自行决定弹窗行为</summary>
     public event EventHandler<EventArgs>? RightClicked;
 
-    /// <summary>悬停状态变化事件——true=悬停触发(延迟400ms后), false=鼠标离开</summary>
-    public event EventHandler<bool>? HoverChanged;
+    /// <summary>悬停状态变化事件——true=悬停触发(100ms延迟后), false=鼠标离开，坐标每 100ms 刷新</summary>
+    public event EventHandler<HoverChangedEventArgs>? HoverChanged;
 
     /// <summary>是否靠左对齐（Win11 有效，Win10 强制 false）</summary>
     public bool AlignLeft
@@ -87,7 +87,8 @@ internal class TaskbarForm : Form
         _timer.Tick += (_, __) => Render();
         _timer.Start();
 
-        _tooltipHelper = new TaskbarTooltipHelper(this, hovering => HoverChanged?.Invoke(this, hovering));
+        _tooltipHelper = new TaskbarTooltipHelper(this, (hovering, pos) =>
+            HoverChanged?.Invoke(this, new HoverChangedEventArgs(hovering, pos)));
 
         // 初始化字体 + 颜色
         ReloadRenderer();

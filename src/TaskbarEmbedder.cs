@@ -26,7 +26,7 @@ public class TaskbarEmbedder
     // 事件转发
     internal EventHandler? _rightClicked;
     internal EventHandler? _doubleClicked;
-    internal EventHandler<bool>? _hoverChanged;
+    internal EventHandler<HoverChangedEventArgs>? _hoverChanged;
 
     internal TaskbarEmbedder(
         Func<List<TaskbarItem>> dataSource,
@@ -204,8 +204,8 @@ public class TaskbarEmbedder
         remove => _doubleClicked -= value;
     }
 
-    /// <summary>悬停状态变化事件</summary>
-    public event EventHandler<bool>? HoverChanged
+    /// <summary>悬停状态变化事件（含鼠标屏幕坐标，悬停中每 100ms 刷新位置）</summary>
+    public event EventHandler<HoverChangedEventArgs>? HoverChanged
     {
         add => _hoverChanged += value;
         remove => _hoverChanged -= value;

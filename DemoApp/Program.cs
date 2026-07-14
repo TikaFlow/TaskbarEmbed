@@ -237,24 +237,30 @@ internal static class Program
 
     // ═══════════════════════ 悬停 ═══════════════════════
 
-    private static void OnHoverChanged(object? sender, bool hovering)
+    private static void OnHoverChanged(object? sender, HoverChangedEventArgs e)
     {
         if (!_hoverEnabled) return;
-        if (hovering) ShowHoverWindow();
-        else CloseHoverWindow();
+        if (e.IsHovering)
+        {
+            if (_hoverForm == null || _hoverForm.IsDisposed)
+                ShowHoverWindow(e.CursorPosition);
+            else
+                MoveHoverWindow(e.CursorPosition);
+        }
+        else
+            CloseHoverWindow();
     }
 
-    private static void ShowHoverWindow()
+    private static void ShowHoverWindow(Point cursorPos)
     {
         CloseHoverWindow();
 
         var items = GetDataItems();
-        int x = Math.Max(0, Cursor.Position.X - 100);
-        // 悬停窗口默认在鼠标上方，不够空间则放到下方
-        int hoverY = Cursor.Position.Y - items.Count * 22 - 30;
-        var wa = Screen.FromPoint(Cursor.Position).WorkingArea;
+        int x = Math.Max(0, cursorPos.X - 100);
+        int hoverY = cursorPos.Y - items.Count * 22 - 30;
+        var wa = Screen.FromPoint(cursorPos).WorkingArea;
         if (hoverY < wa.Top)
-            hoverY = Cursor.Position.Y + 10;
+            hoverY = cursorPos.Y + 10;
 
         _hoverForm = new NoActivateForm
         {
@@ -297,6 +303,16 @@ internal static class Program
         _hoverForm.Controls.Add(panel);
         _hoverForm.Show();
         _hoverForm.BringToFront();
+    }
+
+    private static void MoveHoverWindow(Point cursorPos)
+    {
+        int x = Math.Max(0, cursorPos.X - 100);
+        int y = cursorPos.Y - _hoverForm!.Height - 10;
+        var wa = Screen.FromPoint(cursorPos).WorkingArea;
+        if (y < wa.Top)
+            y = cursorPos.Y + 10;
+        _hoverForm.Location = new Point(x, y);
     }
 
     private static void CloseHoverWindow()
