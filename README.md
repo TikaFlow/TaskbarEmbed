@@ -37,7 +37,7 @@ var embed = mgr.Create(null, () => new List<TaskbarItem>
 // 订阅鼠标事件
 embed.DoubleClicked += (_, _) => Process.Start("taskmgr");
 embed.RightClicked += (_, _) => ShowMyMenu();
-embed.HoverChanged += (_, hovering) => { if (hovering) ShowTip(); else HideTip(); };
+embed.HoverChanged += (_, e) => { if (e.IsHovering) ShowTip(e.CursorPosition); else HideTip(); };
 
 Application.Run();
 ```
@@ -48,7 +48,7 @@ Application.Run();
 - **跨进程互斥（Win10）**：挤占式嵌入只允许一个进程，通过命名 Mutex 互斥；Win11 多进程可共存
 - **自动恢复**：检测 Explorer 重启，自动重新挂载
 - **两种鼠标事件**：双击、右键——均为原始回调，调用方自行决定 UI 行为
-- **悬停检测**：坐标轮询检测鼠标进入/离开，400ms 延迟触发回调
+- **悬停检测**：坐标轮询检测鼠标进入/离开，100ms 延迟触发回调，悬停中每 100ms 刷新坐标
 - **点击穿透**：一键切换鼠标穿透模式
 - **位置切换**：Win11 支持居左/居右；Win10 强制居右
 - **三种布局**：单行 / 双行紧凑（内容平衡）/ 双行整齐（奇偶分列+列宽对齐）
@@ -108,10 +108,10 @@ var mgr = TaskbarManager.GetOrCreate();
 | 事件 | 签名 | 触发时机 |
 |------|------|---------|
 | `DoubleClicked` | `EventHandler` | 左键双击 |
-| `RightClicked` | `EventHandler` | 右键按下 |
-| `HoverChanged` | `EventHandler<bool>` | `true`=悬停触发(400ms延迟后)，`false`=鼠标离开 |
+| `RightClicked` | `EventHandler` | 右键按下（WM_RBUTTONUP 触发） |
+| `HoverChanged` | `EventHandler<HoverChangedEventArgs>` | 进入(100ms延迟后)/离开/悬停中坐标每 100ms 刷新 |
 
-所有事件均为原始回调，调用方在回调中自行决定 UI 行为。
+所有事件均为原始回调，调用方在回调中自行决定 UI 行为。参考 DempApp 使用示例。
 
 ### 数据模型
 

@@ -102,7 +102,7 @@ mgr.DisposeAll();           // 释放全部
 |------|------|---------|
 | `DoubleClicked` | `EventHandler` | 左键双击 |
 | `RightClicked` | `EventHandler` | 右键按下 |
-| `HoverChanged` | `EventHandler<bool>` | `true`=悬停触发(400ms延迟后)，`false`=鼠标离开 |
+| `HoverChanged` | `EventHandler<HoverChangedEventArgs>` | 进入(100ms延迟后)/离开/悬停中坐标每 100ms 刷新 |
 
 ### 数据模型（src/PublicAPI.cs）
 
@@ -145,7 +145,7 @@ TaskbarManager (管理器单例, IDisposable)
 | `TaskbarRenderer.cs` | 标签+数值文字渲染；三层颜色继承（item → embed → 主题黑/白）；管道符 `|` 在同行的相邻项之间自动分隔（固定主题色，不跟随 LabelColor） |
 | `HorizontalLayout.cs` | 三种布局模式：SingleLine（一行排列）、DualLineBalanced（紧凑：两行宽度平衡分割）、DualLineVA（整齐：奇偶分列+列宽对齐）；单一项强制单行；内容区左右内边距；DPI 缩放感知 |
 | `ColorHelper.cs` | 9 色名→Color 字典（黑/白/红/橙/黄/绿/青/蓝/紫）+ #hex 解析；无效色名返回 null 表示跟随主题 |
-| `TaskbarTooltipHelper.cs` | 悬停检测引擎。始终用坐标轮询（200ms）检测鼠标进入/离开，400ms 延迟后触发回调 |
+| `TaskbarTooltipHelper.cs` | 悬停检测引擎。坐标轮询（100ms）检测鼠标进入/离开，100ms 延迟后触发回调，悬停中间隔 100ms 刷新鼠标坐标传递给调用方 |
 
 ### 关键设计决策
 
@@ -155,7 +155,7 @@ TaskbarManager (管理器单例, IDisposable)
 4. 跨进程互斥（仅 Win10）：管理器第一次创建时通过全局 Mutex 锁定，后续进程抛出异常；Win11 允许多进程共存
 5. **Per-target 单例**：同一进程内 `Create(target)` 重复调用同一 target 返回已有实例
 6. **Win10 策略**通过挤占 `MSTaskSwWClass` 腾出空间；**Win11 策略**通过 `SetParent` 挂载到 `Shell_TrayWnd`
-7. 悬停检测始终使用坐标轮询（200ms），适应内嵌分层窗口的鼠标事件特性
+7. 悬停检测始终使用坐标轮询（100ms），适应内嵌分层窗口的鼠标事件特性
 8. **垂直任务栏自动隐藏**：检测到任务栏非水平时（`IsVertical()` 为 `true`），将嵌入窗口尺寸设为 0 并跳过渲染；任务栏恢复水平后下一轮 Tick 自动恢复正常显示
 10. **多显示器支持**：`TaskbarWinHelper.FindHandles()` 通过 `Screen.DeviceName` 匹配，副显示器查找 `Shell_SecondaryTrayWnd`
 11. **Win11 居中任务栏感知**：`IsCenterAligned()` 读取注册表 `TaskbarAl`，可正确补偿左/右偏移
