@@ -339,13 +339,13 @@ internal static class Program
     {
         return new()
         {
-            new() { Label = "CPU",  Value = "7 %" },
-            new() { Label = "温度", Value = "92 °C",    ValueColor = _colorCycle[_colorIndex] },
-            new() { Label = "内存", Value = "7.8 / 16 GB" },
-            new() { Label = "网速", Value = "1.2 Gbps" },
-            new() { Label = "↑ 25 MB/s ↓ 12 MB/s", ShowLabel = false },
-            new() { Label = "运行", Value = "12h 34m" },
-            new() { Label = "刷新", Value = $"#{_refreshCount}" },
+            new() { Label = "⚡ CPU",  Value = "7 %" },
+            new() { Label = "🌡️ 温度", Value = "92 °C",    ValueColor = _colorCycle[_colorIndex] },
+            new() { Label = "💾 内存", Value = "7.8 / 16 GB" },
+            new() { Label = "📡 网速", Value = "1.2 Gbps", ShowLabel = false },
+            new() { Label = "⬆️ 25 ⬇️ 12 MB/s" },
+            new() { Label = "⏱️ 运行", Value = "12h 34m" },
+            new() { Label = "🔄 刷新", Value = $"#{_refreshCount}" },
         };
     }
 
