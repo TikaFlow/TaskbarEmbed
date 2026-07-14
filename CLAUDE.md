@@ -22,7 +22,6 @@ TaskbarEmbed/
 │       ├── TaskbarWinHelper.cs # 策略分发 + 句柄查找（多显示器副任务栏）+ 系统主题/Win11居中/小组件检测
 │       ├── TaskbarBizHelper.cs # 主题色跟随系统 + 窗口定位（水平/垂直任务栏，Win11 居中，小组件偏移）
 │       ├── TaskbarFontConfig.cs # 字体配置（internal，字体名称/大小/粗细由 LargeMode 控制）
-│       ├── TaskbarColorConfig.cs # 颜色配置（internal，仅传递 LabelColor）
 │       ├── ITaskbarStrategy.cs # 策略接口（含 HasInternalLayout 属性）
 │       ├── TaskbarStrategyWin10.cs # Win10：挤占 MSTaskSwWClass
 │       ├── TaskbarStrategyWin11.cs # Win11：SetParent 挂载到 Shell_TrayWnd
