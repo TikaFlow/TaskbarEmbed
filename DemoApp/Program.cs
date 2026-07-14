@@ -165,7 +165,7 @@ internal static class Program
     {
         _colorIndex = (_colorIndex + 1) % _colorCycle.Length;
         Feedback($"温度颜色 → {_colorCycle[_colorIndex]}");
-        if (_embed != null) _embed.ReRender();
+        if (_embed != null && _autoRefresh) _embed.ReRender();
     }
 
     private static void CmdToggleAutoRefresh()
