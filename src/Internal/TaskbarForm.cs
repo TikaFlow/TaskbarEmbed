@@ -26,6 +26,7 @@ internal class TaskbarForm : Form
     private int _innerSpacing = 6;
 
     private const int WM_RBUTTONDOWN = 0x0204;
+    private const int WM_RBUTTONUP = 0x0205;
 
     public IntPtr TaskbarHandle => _bizHelper.HandleTaskbar;
 
@@ -149,18 +150,18 @@ internal class TaskbarForm : Form
 
     protected override void WndProc(ref Message m)
     {
-        // 拦截 WM_RBUTTONDOWN 防止系统菜单弹出
+        // WM_RBUTTONDOWN：拦截，防止系统菜单弹出
         if (m.Msg == WM_RBUTTONDOWN)
             return;
 
-        base.WndProc(ref m);
-    }
-
-    protected override void OnMouseUp(MouseEventArgs e)
-    {
-        base.OnMouseUp(e);
-        if (e.Button == MouseButtons.Right)
+        // WM_RBUTTONUP：触发自定义右键事件
+        if (m.Msg == WM_RBUTTONUP)
+        {
             RightClicked?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
+        base.WndProc(ref m);
     }
 
     protected override void OnMouseDoubleClick(MouseEventArgs e)
