@@ -346,6 +346,7 @@ internal static class Program
             new() { Label = "⬆️ 25 ⬇️ 12 MB/s" },
             new() { Label = "⏱️ 运行", Value = "12h 34m" },
             new() { Label = "🔄 刷新", Value = $"#{_refreshCount}" },
+            new() { Label = "📦 更新缓冲", Value = "2026-07-14 v3.2.1" },
         };
     }
 

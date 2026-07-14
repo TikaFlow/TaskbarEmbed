@@ -191,19 +191,21 @@ internal class HorizontalLayout
             for (int i = 0; i < n; i++)
                 w[i] = MeasureItemWidth(items[i], font, GetEffectiveGap(items[i]));
 
-        // 找到最佳分割点：让两行总宽度差异最小
+        // 找到最佳分割点：让两行总宽度差异最小（含 item 间距 + 管道符）
         int bestSplit = 0, bestDiff = int.MaxValue;
+        int gap = GetItemGap(font);
         for (int split = 1; split < n; split++)
         {
             int left = 0, right = 0;
-            for (int i = 0; i < split; i++) left += w[i];
-            for (int i = split; i < n; i++) right += w[i];
+            for (int i = 0; i < split; i++)
+                left += w[i] + (i < split - 1 ? gap : 0);
+            for (int i = split; i < n; i++)
+                right += w[i] + (i < n - 1 ? gap : 0);
             int diff = Math.Abs(left - right);
             if (diff < bestDiff) { bestDiff = diff; bestSplit = split; }
         }
 
-        // 两行各自的宽度
-        int gap = GetItemGap(font);
+        // 两行各自的宽度（复用 gap）
         int topWidth = 0, botWidth = 0;
         for (int i = 0; i < bestSplit; i++)
             topWidth += w[i] + (i < bestSplit - 1 ? gap : 0);
