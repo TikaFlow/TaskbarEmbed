@@ -81,9 +81,21 @@ internal class HorizontalLayout
         return _isLarge ? baseGap + 2 : baseGap;
     }
 
-    /// <summary>测量管道符 `|` 的宽度</summary>
-    private static int MeasurePipeWidth(Font font) =>
-        TextRenderer.MeasureText("|", font, Size.Empty, TextFormatFlags.NoPadding).Width;
+    // 管道符 `|` 宽度缓存（字体决定的全局常量，两种尺寸：常规/大字；跨 embed 共享）
+    private static int? _pipeWidthNormal;
+    private static int? _pipeWidthLarge;
+
+    /// <summary>测量管道符 `|` 的宽度（按字体尺寸缓存，全局共享）</summary>
+    private static int MeasurePipeWidth(Font font, bool isLarge)
+    {
+        if (isLarge)
+        {
+            _pipeWidthLarge ??= TextRenderer.MeasureText("|", font, Size.Empty, TextFormatFlags.NoPadding).Width;
+            return _pipeWidthLarge.Value;
+        }
+        _pipeWidthNormal ??= TextRenderer.MeasureText("|", font, Size.Empty, TextFormatFlags.NoPadding).Width;
+        return _pipeWidthNormal.Value;
+    }
 
     /// <summary>
     /// 计算项之间的完整间距（含管道符 `|` 居中）
@@ -93,7 +105,7 @@ internal class HorizontalLayout
     {
         int s = S(_fontConfig.ItemSpacing);
         int half = (s + 1) / 2;          // 奇数向上取整再平分
-        int pipe = MeasurePipeWidth(font);
+        int pipe = MeasurePipeWidth(font, _isLarge);
         return half + pipe + half;       // 总间距 = 左侧 + | + 右侧
     }
 
