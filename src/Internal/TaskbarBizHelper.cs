@@ -129,7 +129,7 @@ internal class TaskbarBizHelper
                     bottomLimit = trayRect.Top;
             }
 
-            topScreen = bottomLimit - _form.Height - _options.ManualOffset - 6;
+            topScreen = bottomLimit - _form.Height - _options.ManualOffset;
             if (topScreen < _taskbarRect.Top) topScreen = _taskbarRect.Top;
 
             _winHelper.SetPosition(_hTaskbar, leftScreen, topScreen, _taskbarRect.Width, _form.Height);
@@ -155,7 +155,7 @@ internal class TaskbarBizHelper
 
         if (alignLeft)
         {
-            int startX = _taskbarRect.Left + 6;
+            int startX = _taskbarRect.Left;
             if (leftModeTotalOffset > 0) startX += leftModeTotalOffset;
             leftScreen = startX;
         }
@@ -170,11 +170,11 @@ internal class TaskbarBizHelper
 
             if (isPrimary && _hTray != IntPtr.Zero && _winHelper.GetWindowRectWrapper(_hTray, out Rectangle tray))
             {
-                leftScreen = tray.Left - panelWidth - 6 - rightModeTotalOffset;
+                leftScreen = tray.Left - panelWidth - rightModeTotalOffset;
             }
             else
             {
-                leftScreen = _taskbarRect.Right - panelWidth - 10 - rightModeTotalOffset - timeWidth;
+                leftScreen = _taskbarRect.Right - panelWidth - rightModeTotalOffset - timeWidth;
             }
         }
 

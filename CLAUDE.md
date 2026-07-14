@@ -25,7 +25,7 @@ TaskbarEmbed/
 │       ├── TaskbarStrategyWin10.cs # Win10：挤占 MSTaskSwWClass
 │       ├── TaskbarStrategyWin11.cs # Win11：SetParent 挂载到 Shell_TrayWnd
 │       ├── TaskbarRenderer.cs # 文字渲染（双色 + 系统主题自适应 + 管道符 `|` 项间分隔）
-│       ├── HorizontalLayout.cs # 单行/双行布局计算（平衡分割/奇偶分列，DPI 缩放感知）
+│       ├── HorizontalLayout.cs # 单行/双行布局计算（平衡分割/奇偶分列，DPI 缩放感知，内容区左右内边距）
 │       ├── ColorHelper.cs     # 色名→Color 解析（9 色 + #hex）
 │       ├── TaskbarTooltipHelper.cs # 悬停检测引擎（坐标轮询 + 延迟回调）
 │       └── NativeMethods.cs   # Win32 P/Invoke 声明
@@ -141,7 +141,7 @@ TaskbarManager (管理器单例, IDisposable)
 | `TaskbarStrategyWin10.cs` | Win10：找到 `ReBarWindow32` 下的 `MSTaskSwWClass`，通过 `MoveWindow` 挤占空间 |
 | `TaskbarStrategyWin11.cs` | Win11：`SetParent` 挂载到 `Shell_TrayWnd`，通过 `SetWindowPos` 定位 |
 | `TaskbarRenderer.cs` | 双色文字渲染（标签左对齐灰字 + 数值右对齐颜色字）；管道符 `|` 在同行的相邻项之间自动分隔；自定义标签色 vs 系统主题颜色；ReloadStyle 支持动态切换字体+颜色配置 |
-| `HorizontalLayout.cs` | 三种布局模式：SingleLine（一行排列）、DualLineBalanced（紧凑：两行宽度平衡分割）、DualLineVA（整齐：奇偶分列+列宽对齐）；单一项强制单行；DPI 缩放感知 |
+| `HorizontalLayout.cs` | 三种布局模式：SingleLine（一行排列）、DualLineBalanced（紧凑：两行宽度平衡分割）、DualLineVA（整齐：奇偶分列+列宽对齐）；单一项强制单行；内容区左右内边距；DPI 缩放感知 |
 | `ColorHelper.cs` | 9 色名→Color 字典（黑/白/红/橙/黄/绿/青/蓝/紫）+ #hex 解析；无效色名返回 null 表示跟随主题 |
 | `TaskbarTooltipHelper.cs` | 悬停检测引擎。始终用坐标轮询（200ms）检测鼠标进入/离开，400ms 延迟后触发回调 |
 
@@ -162,6 +162,7 @@ TaskbarManager (管理器单例, IDisposable)
 13. **管道符 `|` 项间分隔**：`TaskbarRenderer.Render()` 在同行相邻项之间自动渲染 `|` 分隔线，间距平分
 14. **字体/颜色配置独立**：`TaskbarFontConfig` 和 `TaskbarColorConfig` 作为可选的独立配置对象，通过 `TaskbarEmbedOptions.Font/Colors` 注入
 15. **自定义背景色**：`TaskbarColorConfig.BackgroundHex` 可设置纯色背景，空值则跟随系统主题
+16. **内容区内边距代替窗口偏移**：窗口贴齐系统组件（0px 修正），通过 `HorizontalLayout.HorzPadding = 8` 在内容区左右各留 8px padding，保证靠左/靠右对齐时视觉均有呼吸空间
 
 ### Explorer 重启恢复
 

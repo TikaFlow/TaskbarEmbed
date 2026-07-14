@@ -6,6 +6,9 @@ namespace TaskbarEmbed.Internal;
 /// </summary>
 internal class HorizontalLayout
 {
+    // 内容区左右内边距（确保文字不紧贴系统组件）
+    private const int HorzPadding = 8;
+
     private readonly TaskbarFontConfig _fontConfig;
     private readonly int _defaultGap;
     private readonly float _dpiScale;
@@ -31,16 +34,32 @@ internal class HorizontalLayout
         // 过滤无渲染内容的项（ShowLabel=false 且 Value 为空，或标签和数值都为空）
         items = items.Where(HasRenderableContent).ToList();
 
+        List<RenderedItem> rendered;
+        int panelWidth;
+
         // 仅 1 项时强制单行，避免双行视觉不对称
         if (items.Count == 1)
-            return BuildSingleLine(items, taskbarHeight, maxWidth);
+            (rendered, panelWidth) = BuildSingleLine(items, taskbarHeight, maxWidth);
+        else if (mode == TaskbarDisplayMode.SingleLine)
+            (rendered, panelWidth) = BuildSingleLine(items, taskbarHeight, maxWidth);
+        else if (compactMode)
+            (rendered, panelWidth) = BuildDualLineBalanced(items, taskbarHeight, maxWidth);
+        else
+            (rendered, panelWidth) = BuildDualLineVA(items, taskbarHeight, maxWidth);
 
-        // compactMode=true → 紧凑（平衡分割）；false → 整齐（奇偶分列+列宽对齐）
-        return mode == TaskbarDisplayMode.SingleLine
-            ? BuildSingleLine(items, taskbarHeight, maxWidth)
-            : compactMode
-                ? BuildDualLineBalanced(items, taskbarHeight, maxWidth)
-                : BuildDualLineVA(items, taskbarHeight, maxWidth);
+        // 应用内容区左右内边距
+        if (rendered.Count > 0)
+        {
+            foreach (var item in rendered)
+                item.Bounds = new Rectangle(
+                    item.Bounds.X + HorzPadding,
+                    item.Bounds.Y,
+                    item.Bounds.Width,
+                    item.Bounds.Height);
+            panelWidth += 2 * HorzPadding;
+        }
+
+        return (rendered, panelWidth);
     }
 
     // ───────────────── 工具方法 ─────────────────
