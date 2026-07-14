@@ -22,6 +22,7 @@ internal static class Program
 
     // 悬停窗口
     private static Form? _hoverForm;
+    private static Font? _hoverFont;  // 悬停窗字体，随 _hoverForm 一起释放
 
     // 颜色轮询
     private static readonly string[] _colorCycle = { "红", "橙", "黄", "绿", "青", "蓝", "紫" };
@@ -200,6 +201,9 @@ internal static class Program
         if (_menuShowing) return;
         _menuShowing = true;
 
+        // font 先于 menu 声明，确保 menu Dispose 后才释放 font（控件渲染依赖 font）
+        using var font = new Font("Microsoft YaHei UI", 9f);
+
         // 使用 Form.ShowDialog 替代 ContextMenuStrip，确保独立的模态消息循环
         // 计算位置：默认在鼠标下方，超出屏幕底部则往上弹
         var cursorPos = Cursor.Position;
@@ -221,8 +225,6 @@ internal static class Program
         bool ready = false;
         menu.Shown += (_, _) => ready = true;
         menu.Deactivate += (_, _) => { if (ready) menu.Close(); };
-
-        var font = new Font("Microsoft YaHei UI", 9f);
 
         var btnTaskMgr = new Label
         {
@@ -304,7 +306,8 @@ internal static class Program
             BackColor = Color.Transparent,
         };
 
-        var font = new Font("Microsoft YaHei UI", 9f);
+        _hoverFont = new Font("Microsoft YaHei UI", 9f);
+        var font = _hoverFont;
         foreach (var item in items)
         {
             string text = item.ShowLabel && !string.IsNullOrEmpty(item.Label)
@@ -344,6 +347,8 @@ internal static class Program
             _hoverForm.Dispose();
             _hoverForm = null;
         }
+        _hoverFont?.Dispose();
+        _hoverFont = null;
     }
 
     // ═══════════════════════ 数据源 ═══════════════════════
