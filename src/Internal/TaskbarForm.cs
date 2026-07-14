@@ -195,7 +195,7 @@ internal class TaskbarForm : Form
                 _lastFindHandleTime = DateTime.Now;
             }
 
-            if (Math.Abs(Environment.TickCount) % 5000 < (int)_options.RefreshRate)
+            if (Environment.TickCount64 % 5000 < (int)_options.RefreshRate)
                 _bizHelper.CheckTheme();
 
             // ── 获取内容 ──
