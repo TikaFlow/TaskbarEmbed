@@ -119,7 +119,6 @@ internal class TaskbarBizHelper
 
         // 水平任务栏
         Screen currentScreen = Screen.FromRectangle(_taskbarRect);
-        currentScreen ??= Screen.PrimaryScreen!;
         bool sysCentered = TaskbarWinHelper.IsCenterAligned();
         bool isPrimary = currentScreen.Primary;
 
