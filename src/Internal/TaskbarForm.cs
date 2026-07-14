@@ -18,7 +18,6 @@ internal class TaskbarForm : Form
     private List<RenderedItem>? _renderedItems;
     private readonly TaskbarTooltipHelper _tooltipHelper;
     private DateTime _lastFindHandleTime = DateTime.MinValue;
-    private bool _doubleClickFlag;
 
     // ─── 样式缓存 ───
     private string _labelColor = "auto";
@@ -28,16 +27,11 @@ internal class TaskbarForm : Form
 
     private const int WM_RBUTTONDOWN = 0x0204;
     private const int WM_RBUTTONUP = 0x0205;
-    private const int WM_LBUTTONUP = 0x0202;
-    private const int WM_LBUTTONDBLCLK = 0x0203;
 
     public IntPtr TaskbarHandle => _bizHelper.HandleTaskbar;
 
     /// <summary>双击事件</summary>
     public event EventHandler? DoubleClicked;
-
-    /// <summary>单击事件</summary>
-    public event EventHandler? Clicked;
 
     /// <summary>右键点击事件——右键按下时触发，调用方自行决定弹窗行为</summary>
     public event EventHandler<EventArgs>? RightClicked;
@@ -155,6 +149,7 @@ internal class TaskbarForm : Form
 
     protected override void WndProc(ref Message m)
     {
+        // 右键：拦截 WM_RBUTTONDOWN 防止系统菜单，在 UP 时触发自定义事件
         if (m.Msg == WM_RBUTTONDOWN)
             return;
 
@@ -164,44 +159,11 @@ internal class TaskbarForm : Form
             return;
         }
 
-        if (m.Msg == WM_LBUTTONDBLCLK)
-        {
-            _doubleClickFlag = true;
-            DoubleClicked?.Invoke(this, EventArgs.Empty);
-            return;
-        }
-
-        if (m.Msg == WM_LBUTTONUP)
-        {
-            if (_doubleClickFlag)
-            {
-                _doubleClickFlag = false;
-                return;
-            }
-            Clicked?.Invoke(this, EventArgs.Empty);
-            return;
-        }
-
         base.WndProc(ref m);
-    }
-
-    protected override void OnMouseUp(MouseEventArgs e)
-    {
-        base.OnMouseUp(e);
-        if (e.Button == MouseButtons.Right)
-            RightClicked?.Invoke(this, EventArgs.Empty);
-    }
-
-    protected override void OnMouseClick(MouseEventArgs e)
-    {
-        base.OnMouseClick(e);
-        if (e.Button == MouseButtons.Left && !_doubleClickFlag)
-            Clicked?.Invoke(this, EventArgs.Empty);
     }
 
     protected override void OnMouseDoubleClick(MouseEventArgs e)
     {
-        _doubleClickFlag = true;
         base.OnMouseDoubleClick(e);
         if (e.Button == MouseButtons.Left)
             DoubleClicked?.Invoke(this, EventArgs.Empty);

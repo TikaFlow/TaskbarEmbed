@@ -25,7 +25,6 @@ public class TaskbarEmbedder
 
     // 事件转发
     internal EventHandler? _rightClicked;
-    internal EventHandler? _clicked;
     internal EventHandler? _doubleClicked;
     internal EventHandler<bool>? _hoverChanged;
 
@@ -48,7 +47,6 @@ public class TaskbarEmbedder
         _form = new Internal.TaskbarForm(dataSource, options, resolvedStyle, resolvedKey);
 
         _form.RightClicked += (s, e) => _rightClicked?.Invoke(s, e);
-        _form.Clicked += (s, e) => _clicked?.Invoke(s, e);
         _form.DoubleClicked += (s, e) => _doubleClicked?.Invoke(s, e);
         _form.HoverChanged += (s, e) => _hoverChanged?.Invoke(s, e);
 
@@ -204,13 +202,6 @@ public class TaskbarEmbedder
     {
         add => _doubleClicked += value;
         remove => _doubleClicked -= value;
-    }
-
-    /// <summary>单击事件</summary>
-    public event EventHandler? Clicked
-    {
-        add => _clicked += value;
-        remove => _clicked -= value;
     }
 
     /// <summary>悬停状态变化事件</summary>

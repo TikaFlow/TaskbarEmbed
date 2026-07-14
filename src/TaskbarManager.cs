@@ -13,7 +13,6 @@ namespace TaskbarEmbed;
 /// var primary = mgr.Create(null, () => cpuItems);
 /// var monitor2 = mgr.Create(@"\\.\DISPLAY2", () => gpuItems);
 ///
-/// primary.Clicked += (_, _) => Console.WriteLine("单击");
 /// primary.AlignLeft = true;
 ///
 /// primary.Dispose();

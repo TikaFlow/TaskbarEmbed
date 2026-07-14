@@ -93,7 +93,6 @@ internal static class Program
 
             _embed.HoverChanged += OnHoverChanged;
             _embed.RightClicked += (_, _) => ShowMenu();
-            _embed.Clicked += (_, _) => MessageBox.Show("单击事件触发 ✅", "TaskbarEmbed");
             _embed.DoubleClicked += (_, _) =>
             {
                 Feedback("双击触发 → 打开任务管理器");
@@ -359,7 +358,7 @@ internal static class Program
         sb.AppendLine($"    [A] 自动刷新  ({_autoRefresh,5})");
         sb.AppendLine("    [Q] 退出");
         sb.AppendLine();
-        sb.AppendLine($"  温度颜色: {_colorCycle[_colorIndex]}   左击→弹窗  双击→任务管理器");
+        sb.AppendLine($"  温度颜色: {_colorCycle[_colorIndex]}   双击→任务管理器  右键→菜单");
 
         if (!string.IsNullOrEmpty(_feedback) && DateTime.Now - _feedbackTime < TimeSpan.FromSeconds(3))
         {

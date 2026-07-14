@@ -35,7 +35,6 @@ var embed = mgr.Create(null, () => new List<TaskbarItem>
 });
 
 // 订阅鼠标事件
-embed.Clicked += (_, _) => Console.WriteLine("单击");
 embed.DoubleClicked += (_, _) => Process.Start("taskmgr");
 embed.RightClicked += (_, _) => ShowMyMenu();
 embed.HoverChanged += (_, hovering) => { if (hovering) ShowTip(); else HideTip(); };
@@ -48,7 +47,7 @@ Application.Run();
 - **嵌入任务栏**：将窗口挂载到 `Shell_TrayWnd`（Win11）/ `ReBarWindow32`（Win10），支持多显示器副任务栏
 - **跨进程互斥（Win10）**：挤占式嵌入只允许一个进程，通过命名 Mutex 互斥；Win11 多进程可共存
 - **自动恢复**：检测 Explorer 重启，自动重新挂载
-- **三种鼠标事件**：单击、双击、右键——均为原始回调，调用方自行决定 UI 行为
+- **两种鼠标事件**：双击、右键——均为原始回调，调用方自行决定 UI 行为
 - **悬停检测**：坐标轮询检测鼠标进入/离开，400ms 延迟触发回调
 - **点击穿透**：一键切换鼠标穿透模式
 - **位置切换**：Win11 支持居左/居右；Win10 强制居右
@@ -102,13 +101,12 @@ var mgr = TaskbarManager.GetOrCreate();
 | 属性（配置读写） | `AlignLeft` / `ClickThrough` / `DisplayMode` / `LargeMode` / `CompactMode` / `AutoRefresh` |
 | 属性（样式读写） | `LabelColor` / `ValueColor` / `ItemSpacing` / `InnerSpacing` |
 | 方法 | `Show()` / `Hide()` / `ReRender()` / `Dispose()` |
-| 事件 | `RightClicked` / `Clicked` / `DoubleClicked` / `HoverChanged` |
+| 事件 | `RightClicked` / `DoubleClicked` / `HoverChanged` |
 
 #### 事件签名
 
 | 事件 | 签名 | 触发时机 |
 |------|------|---------|
-| `Clicked` | `EventHandler` | 左键单击（双击时自动抑制误触） |
 | `DoubleClicked` | `EventHandler` | 左键双击 |
 | `RightClicked` | `EventHandler` | 右键按下 |
 | `HoverChanged` | `EventHandler<bool>` | `true`=悬停触发(400ms延迟后)，`false`=鼠标离开 |

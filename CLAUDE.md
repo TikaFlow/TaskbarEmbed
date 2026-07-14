@@ -61,8 +61,6 @@ var mgr = TaskbarManager.GetOrCreate();
 var primary = mgr.Create(null, () => items);      // 主显示器
 var mon2    = mgr.Create(@"\\.\DISPLAY2", () => items2);
 
-primary.Clicked += (_, _) => Console.WriteLine("单击");
-
 primary.Dispose();          // 释放单个
 mgr.DisposeAll();           // 释放全部
 ```
@@ -96,13 +94,12 @@ mgr.DisposeAll();           // 释放全部
 | 属性（配置读写） | `AlignLeft` / `ClickThrough` / `DisplayMode` / `LargeMode` / `CompactMode` / `AutoRefresh` |
 | 属性（样式读写） | `LabelColor` / `ValueColor` / `ItemSpacing` / `InnerSpacing` |
 | 方法 | `Show()` / `Hide()` / `ReRender()` / `Dispose()` |
-| 事件 | `RightClicked` / `Clicked` / `DoubleClicked` / `HoverChanged` |
+| 事件 | `RightClicked` / `DoubleClicked` / `HoverChanged` |
 
 ### 事件签名
 
 | 事件 | 签名 | 触发时机 |
 |------|------|---------|
-| `Clicked` | `EventHandler` | 左键单击（双击时自动抑制误触） |
 | `DoubleClicked` | `EventHandler` | 左键双击 |
 | `RightClicked` | `EventHandler` | 右键按下 |
 | `HoverChanged` | `EventHandler<bool>` | `true`=悬停触发(400ms延迟后)，`false`=鼠标离开 |
@@ -140,7 +137,7 @@ TaskbarManager (管理器单例, IDisposable)
 
 | 文件 | 职责 |
 |------|------|
-| `TaskbarForm.cs` | 嵌入窗口；管理定时器 Tick 循环（刷新→布局→重绘）、事件透传（Clicked/DoubleClicked/RightClicked/HoverChanged）、WndProc 拦截、Explorer 重启自动恢复、垂直任务栏检测与自动隐藏 |
+| `TaskbarForm.cs` | 嵌入窗口；管理定时器 Tick 循环（刷新→布局→重绘）、事件透传（DoubleClicked/RightClicked/HoverChanged）、WndProc 拦截、Explorer 重启自动恢复、垂直任务栏检测与自动隐藏 |
 | `TaskbarWinHelper.cs` | 根据 OS 版本选择策略；查找 `Shell_TrayWnd`/`Shell_SecondaryTrayWnd` 句柄（多显示器）；DPI / 主题 / Win11 居中任务栏 / 小组件宽度检测 |
 | `TaskbarBizHelper.cs` | 布局定位与窗口位置计算（水平/垂直任务栏、Win11 居中偏移、小组件宽度偏移）；主题色自适应（浅色/深色自动跟随） |
 | `TaskbarStrategyWin10.cs` | Win10：找到 `ReBarWindow32` 下的 `MSTaskSwWClass`，通过 `MoveWindow` 挤占空间 |
@@ -159,8 +156,7 @@ TaskbarManager (管理器单例, IDisposable)
 5. **Per-target 单例**：同一进程内 `Create(target)` 重复调用同一 target 返回已有实例
 6. **Win10 策略**通过挤占 `MSTaskSwWClass` 腾出空间；**Win11 策略**通过 `SetParent` 挂载到 `Shell_TrayWnd`
 7. 悬停检测始终使用坐标轮询（200ms），适应内嵌分层窗口的鼠标事件特性
-8. 单击/双击防误触：双击时设 `_doubleClickFlag`，紧随的 `WM_LBUTTONUP` 匹配到标记后丢弃
-9. **垂直任务栏自动隐藏**：检测到任务栏非水平时（`IsVertical()` 为 `true`），将嵌入窗口尺寸设为 0 并跳过渲染；任务栏恢复水平后下一轮 Tick 自动恢复正常显示
+8. **垂直任务栏自动隐藏**：检测到任务栏非水平时（`IsVertical()` 为 `true`），将嵌入窗口尺寸设为 0 并跳过渲染；任务栏恢复水平后下一轮 Tick 自动恢复正常显示
 10. **多显示器支持**：`TaskbarWinHelper.FindHandles()` 通过 `Screen.DeviceName` 匹配，副显示器查找 `Shell_SecondaryTrayWnd`
 11. **Win11 居中任务栏感知**：`IsCenterAligned()` 读取注册表 `TaskbarAl`，可正确补偿左/右偏移
 12. **Win11 小组件宽度感知**：`GetWidgetsWidth()` 检测 `MicrosoftWindows.Client.WebExperience*` 包是否存在及 `TaskbarDa` 注册表值，自动预留空间
