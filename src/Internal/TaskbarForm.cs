@@ -26,14 +26,13 @@ internal class TaskbarForm : Form
     private int _innerSpacing = 6;
 
     private const int WM_RBUTTONDOWN = 0x0204;
-    private const int WM_RBUTTONUP = 0x0205;
 
     public IntPtr TaskbarHandle => _bizHelper.HandleTaskbar;
 
     /// <summary>双击事件</summary>
     public event EventHandler? DoubleClicked;
 
-    /// <summary>右键点击事件——右键按下时触发，调用方自行决定弹窗行为</summary>
+    /// <summary>右键点击事件——右键释放时触发，调用方自行决定弹窗行为</summary>
     public event EventHandler<EventArgs>? RightClicked;
 
     /// <summary>悬停状态变化事件——true=悬停触发(延迟400ms后), false=鼠标离开</summary>
@@ -149,17 +148,18 @@ internal class TaskbarForm : Form
 
     protected override void WndProc(ref Message m)
     {
-        // 右键：拦截 WM_RBUTTONDOWN 防止系统菜单，在 UP 时触发自定义事件
+        // 拦截 WM_RBUTTONDOWN 防止系统菜单弹出
         if (m.Msg == WM_RBUTTONDOWN)
             return;
 
-        if (m.Msg == WM_RBUTTONUP)
-        {
-            RightClicked?.Invoke(this, EventArgs.Empty);
-            return;
-        }
-
         base.WndProc(ref m);
+    }
+
+    protected override void OnMouseUp(MouseEventArgs e)
+    {
+        base.OnMouseUp(e);
+        if (e.Button == MouseButtons.Right)
+            RightClicked?.Invoke(this, EventArgs.Empty);
     }
 
     protected override void OnMouseDoubleClick(MouseEventArgs e)
