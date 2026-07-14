@@ -25,6 +25,9 @@ internal class TaskbarForm : Form
     private int _itemSpacing = 6;
     private int _innerSpacing = 6;
 
+    // 渲染器（per-instance，缓存本 embed 的字体与样式，避免多 embed 串扰）
+    private readonly TaskbarRenderer _renderer = new();
+
     private const int WM_RBUTTONDOWN = 0x0204;
     private const int WM_RBUTTONUP = 0x0205;
 
@@ -102,8 +105,8 @@ internal class TaskbarForm : Form
     {
         float fontSize = _options.LargeMode ? 10f : 9f;
         bool bold = _options.LargeMode;
-        TaskbarRenderer.ReloadFont(fontSize, bold);
-        TaskbarRenderer.SetEmbedColors(_labelColor, _valueColor);
+        _renderer.ReloadFont(fontSize, bold);
+        _renderer.SetEmbedColors(_labelColor, _valueColor);
     }
 
     /// <summary>更新样式值并反映到渲染（颜色变化时调用）</summary>
@@ -114,7 +117,7 @@ internal class TaskbarForm : Form
         _itemSpacing = itemSpacing;
         _innerSpacing = innerSpacing;
 
-        TaskbarRenderer.SetEmbedColors(_labelColor, _valueColor);
+        _renderer.SetEmbedColors(_labelColor, _valueColor);
 
         if (!IsDisposed)
             Invalidate();
@@ -144,6 +147,7 @@ internal class TaskbarForm : Form
             _timer.Stop();
             _timer.Dispose();
             _tooltipHelper?.Dispose();
+            _renderer.Dispose();
         }
         base.Dispose(disposing);
     }
@@ -257,7 +261,7 @@ internal class TaskbarForm : Form
         g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
         g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
 
-        TaskbarRenderer.Render(g, _renderedItems, _bizHelper.LastIsLightTheme);
+        _renderer.Render(g, _renderedItems, _bizHelper.LastIsLightTheme);
     }
 
     protected override CreateParams CreateParams
