@@ -14,6 +14,7 @@ internal static class Program
     private static int _refreshCount;
     private static string _lastOutput = "";
     private static bool _autoRefresh;
+    private static bool _menuShowing;
 
     // 演示开关
     private static bool _hoverEnabled;
@@ -183,6 +184,9 @@ internal static class Program
             return;
         }
 
+        if (_menuShowing) return;
+        _menuShowing = true;
+
         // 使用 Form.ShowDialog 替代 ContextMenuStrip，确保独立的模态消息循环
         // 计算位置：默认在鼠标下方，超出屏幕底部则往上弹
         var cursorPos = Cursor.Position;
@@ -201,6 +205,9 @@ internal static class Program
             ShowInTaskbar = false,
             BackColor = Color.FromArgb(43, 45, 49),
         };
+        bool ready = false;
+        menu.Shown += (_, _) => ready = true;
+        menu.Deactivate += (_, _) => { if (ready) menu.Close(); };
 
         var font = new Font("Microsoft YaHei UI", 9f);
 
@@ -233,6 +240,7 @@ internal static class Program
         menu.Controls.Add(sep);
         menu.Controls.Add(btnExit);
         menu.ShowDialog();
+        _menuShowing = false;
     }
 
     // ═══════════════════════ 悬停 ═══════════════════════
