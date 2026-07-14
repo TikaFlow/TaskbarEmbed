@@ -15,12 +15,14 @@ TaskbarEmbed/
 ├── src/                       # 核心库源码
 │   ├── TaskbarManager.cs      # 管理器（单例，跨 target 管理，IDisposable）
 │   ├── TaskbarEmbedder.cs     # 嵌入窗口（每个 target 一个实例）
-│   ├── PublicAPI.cs           # 数据模型（TaskbarItem, TaskbarFontConfig, TaskbarColorConfig, 选项/枚举）
+│   ├── PublicAPI.cs           # 数据模型（TaskbarItem, TaskbarStyle, TaskbarEmbedOptions, 枚举）
 │   ├── GlobalUsings.cs
 │   └── Internal/              # 内部实现
 │       ├── TaskbarForm.cs     # 嵌入窗体（事件透传, 定时刷新, 悬停/点击/右键检测, Explorer 重启恢复）
 │       ├── TaskbarWinHelper.cs # 策略分发 + 句柄查找（多显示器副任务栏）+ 系统主题/Win11居中/小组件检测
-│       ├── TaskbarBizHelper.cs # 主题色切换（自定义背景色支持）+ 窗口定位
+│       ├── TaskbarBizHelper.cs # 主题色跟随系统 + 窗口定位（水平/垂直任务栏，Win11 居中，小组件偏移）
+│       ├── TaskbarFontConfig.cs # 字体配置（internal，字体名称/大小/粗细由 LargeMode 控制）
+│       ├── TaskbarColorConfig.cs # 颜色配置（internal，仅传递 LabelColor）
 │       ├── ITaskbarStrategy.cs # 策略接口（含 HasInternalLayout 属性）
 │       ├── TaskbarStrategyWin10.cs # Win10：挤占 MSTaskSwWClass
 │       ├── TaskbarStrategyWin11.cs # Win11：SetParent 挂载到 Shell_TrayWnd
@@ -61,8 +63,8 @@ var mon2    = mgr.Create(@"\\.\DISPLAY2", () => items2);
 
 primary.Clicked += (_, _) => Console.WriteLine("单击");
 
-mgr.Dispose(primary);   // 释放单个
-mgr.DisposeAll();       // 释放全部
+primary.Dispose();          // 释放单个
+mgr.DisposeAll();           // 释放全部
 ```
 
 ### 创建规则
@@ -76,11 +78,12 @@ mgr.DisposeAll();       // 释放全部
 
 | 类型 | 项目 |
 |------|------|
-| 静态 | `GetOrCreate()` / `IsWin11` |
-| 管理 | `Create(target, dataSource, options?)` / `Get(target)` |
-| 生命周期 | `Show(embed)` / `Hide(embed)` / `ForceRefresh(embed)` / `Dispose(embed)` / `DisposeAll()` |
+| 静态 | `GetOrCreate()` / `IsWin11` / `SetDefaultStyle(TaskbarStyle)` |
+| 管理 | `Create(target, dataSource, options?, style?)` / `Get(target)` |
+| 生命周期 | `DisposeAll()` |
 
 - `GetOrCreate()` 返回管理器单例；首次创建时 Win10 进程尝试全局 Mutex 锁定
+- `SetDefaultStyle()` 设置全局默认样式模板，仅影响之后创建的新 embed
 - `IDisposable.Dispose()` 释放全部嵌入窗口 + 释放 Mutex + 清空静态引用
 
 ### `TaskbarEmbedder` — 嵌入窗口
@@ -89,7 +92,10 @@ mgr.DisposeAll();       // 释放全部
 
 | 类型 | 项目 |
 |------|------|
-| 属性 | `Target` / `IsEmbedded` / `AlignLeft` / `ClickThrough` / `DisplayMode` / `LargeMode` / `CompactMode` / `WindowHandle` |
+| 属性（只读） | `Target` / `IsEmbedded` / `WindowHandle` |
+| 属性（配置读写） | `AlignLeft` / `ClickThrough` / `DisplayMode` / `LargeMode` / `CompactMode` |
+| 属性（样式读写） | `LabelColor` / `ValueColor` / `ItemSpacing` / `InnerSpacing` |
+| 方法 | `Show()` / `Hide()` / `ForceRefresh()` / `Dispose()` |
 | 事件 | `RightClicked` / `Clicked` / `DoubleClicked` / `HoverChanged` |
 
 ### 事件签名
@@ -105,10 +111,9 @@ mgr.DisposeAll();       // 释放全部
 
 `PublicAPI.cs` 包含所有公共数据模型：
 
-- `TaskbarItem` — Label / Value / Color（色名或#hex）/ ShowLabel / GapRegular / GapLarge
-- `TaskbarFontConfig` — 字体配置（内部用于 LargeMode 实现，**非独立公共特性**）：Family / Size / Bold / ItemSpacing / InnerSpacing / VerticalPadding
-- `TaskbarColorConfig` — BackgroundHex（背景色, null=跟随系统主题）/ LabelColor（标签文字色, "auto"/色名/#hex, 默认 "auto"）
-- `TaskbarEmbedOptions` — DisplayMode / RefreshRate / ClickThrough / AlignLeft / LargeMode / CompactMode / ManualOffset / TargetMonitor / Font（内部使用）/ Colors
+- **`TaskbarItem`** — 数据项：Label / Value / **LabelColor** / **ValueColor**（替换旧 Color）/ ShowLabel / **InnerSpacing**（替换 GapRegular/GapLarge）
+- **`TaskbarStyle`** — 视觉样式三层继承：LabelColor（标签文字色）/ ValueColor（数值文字色）/ ItemSpacing（项间距）/ InnerSpacing（标签-值间距）
+- **`TaskbarEmbedOptions`** — 行为配置（无样式继承）：DisplayMode / RefreshRate / ClickThrough / AlignLeft / LargeMode / CompactMode
 - `RefreshRate` 枚举 — Fast(500ms) / Medium(1000ms) / Slow(2000ms)
 - `TaskbarDisplayMode` 枚举 — SingleLine / DualLine
 
@@ -137,10 +142,10 @@ TaskbarManager (管理器单例, IDisposable)
 |------|------|
 | `TaskbarForm.cs` | 嵌入窗口；管理定时器 Tick 循环（刷新→布局→重绘）、事件透传（Clicked/DoubleClicked/RightClicked/HoverChanged）、WndProc 拦截、Explorer 重启自动恢复、垂直任务栏检测与自动隐藏 |
 | `TaskbarWinHelper.cs` | 根据 OS 版本选择策略；查找 `Shell_TrayWnd`/`Shell_SecondaryTrayWnd` 句柄（多显示器）；DPI / 主题 / Win11 居中任务栏 / 小组件宽度检测 |
-| `TaskbarBizHelper.cs` | 主题色切换（浅色/深色自适应 + 自定义背景色支持）；窗口位置与大小计算（水平任务栏、Win11 居中偏移、小组件宽度偏移、手动偏移） |
+| `TaskbarBizHelper.cs` | 布局定位与窗口位置计算（水平/垂直任务栏、Win11 居中偏移、小组件宽度偏移）；主题色自适应（浅色/深色自动跟随） |
 | `TaskbarStrategyWin10.cs` | Win10：找到 `ReBarWindow32` 下的 `MSTaskSwWClass`，通过 `MoveWindow` 挤占空间 |
 | `TaskbarStrategyWin11.cs` | Win11：`SetParent` 挂载到 `Shell_TrayWnd`，通过 `SetWindowPos` 定位 |
-| `TaskbarRenderer.cs` | 双色文字渲染（标签左对齐灰字 + 数值右对齐颜色字）；管道符 `|` 在同行的相邻项之间自动分隔；自定义标签色 vs 系统主题颜色；ReloadStyle 支持动态切换字体+颜色配置 |
+| `TaskbarRenderer.cs` | 标签+数值文字渲染；三层颜色继承（item → embed → 主题黑/白）；管道符 `|` 在同行的相邻项之间自动分隔（固定主题色，不跟随 LabelColor） |
 | `HorizontalLayout.cs` | 三种布局模式：SingleLine（一行排列）、DualLineBalanced（紧凑：两行宽度平衡分割）、DualLineVA（整齐：奇偶分列+列宽对齐）；单一项强制单行；内容区左右内边距；DPI 缩放感知 |
 | `ColorHelper.cs` | 9 色名→Color 字典（黑/白/红/橙/黄/绿/青/蓝/紫）+ #hex 解析；无效色名返回 null 表示跟随主题 |
 | `TaskbarTooltipHelper.cs` | 悬停检测引擎。始终用坐标轮询（200ms）检测鼠标进入/离开，400ms 延迟后触发回调 |
@@ -160,8 +165,8 @@ TaskbarManager (管理器单例, IDisposable)
 11. **Win11 居中任务栏感知**：`IsCenterAligned()` 读取注册表 `TaskbarAl`，可正确补偿左/右偏移
 12. **Win11 小组件宽度感知**：`GetWidgetsWidth()` 检测 `MicrosoftWindows.Client.WebExperience*` 包是否存在及 `TaskbarDa` 注册表值，自动预留空间
 13. **管道符 `|` 项间分隔**：`TaskbarRenderer.Render()` 在同行相邻项之间自动渲染 `|` 分隔线，间距平分
-14. **字体/颜色配置独立**：`TaskbarFontConfig` 和 `TaskbarColorConfig` 作为可选的独立配置对象，通过 `TaskbarEmbedOptions.Font/Colors` 注入
-15. **自定义背景色**：`TaskbarColorConfig.BackgroundHex` 可设置纯色背景，空值则跟随系统主题
+14. **Config/Style 分离**：`TaskbarEmbedOptions` 仅含行为配置（无样式继承）；`TaskbarStyle` 统一管理视觉样式，三层继承（Manager.SetDefaultStyle → Create(style?) → Item 属性）
+15. **字体/背景色固定跟随系统**：使用 `Microsoft YaHei UI` 默认字体（字号/加粗由 LargeMode 控制），背景色始终自动跟随系统主题
 16. **内容区内边距代替窗口偏移**：窗口贴齐系统组件（0px 修正），通过 `HorizontalLayout.HorzPadding = 8` 在内容区左右各留 8px padding，保证靠左/靠右对齐时视觉均有呼吸空间
 
 ### Explorer 重启恢复

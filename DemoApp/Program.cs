@@ -42,7 +42,7 @@ internal static class Program
 
         Application.Run();
         _running = false;
-        if (_embed != null) _mgr?.Dispose(_embed);
+        if (_embed != null) _embed.Dispose();
     }
 
     // ═══════════════════════ 按键循环 ═══════════════════════
@@ -87,13 +87,7 @@ internal static class Program
         try
         {
             _mgr = TaskbarManager.GetOrCreate();
-            _embed = _mgr.Create(null, GetDataItems, new TaskbarEmbedOptions
-                {
-                    RefreshRate = RefreshRate.Medium,
-                    AlignLeft = true,
-                    ClickThrough = false,
-                    DisplayMode = TaskbarDisplayMode.DualLine,
-                });
+            _embed = _mgr.Create(null, GetDataItems);
 
             _embed.HoverChanged += OnHoverChanged;
             _embed.RightClicked += (_, _) => ShowMenu();
@@ -115,7 +109,7 @@ internal static class Program
     private static void CmdRemove()
     {
         if (_embed == null) { Feedback("尚未嵌入"); return; }
-        _mgr?.Dispose(_embed);
+        _embed.Dispose();
         _embed = null;
         Feedback("已移除");
     }
@@ -124,7 +118,7 @@ internal static class Program
     {
         if (_embed == null) { Feedback("尚未嵌入"); return; }
         _refreshCount++;
-        _mgr?.ForceRefresh(_embed);
+        _embed.ForceRefresh();
         Feedback($"已强制刷新 #{_refreshCount}");
     }
 
@@ -153,30 +147,10 @@ internal static class Program
     {
         if (_embed == null) { Feedback("尚未嵌入"); return; }
 
-        var provider = GetDataItems;
-        var oldOptions = new TaskbarEmbedOptions
-        {
-            RefreshRate = RefreshRate.Medium,
-            AlignLeft = _embed.AlignLeft,
-            ClickThrough = _embed.ClickThrough,
-            DisplayMode = _embed.DisplayMode == TaskbarDisplayMode.DualLine
-                ? TaskbarDisplayMode.SingleLine : TaskbarDisplayMode.DualLine,
-            CompactMode = _embed.CompactMode,
-            LargeMode = _embed.LargeMode,
-        };
+        _embed.DisplayMode = _embed.DisplayMode == TaskbarDisplayMode.DualLine
+            ? TaskbarDisplayMode.SingleLine : TaskbarDisplayMode.DualLine;
 
-        _mgr?.Dispose(_embed);
-        _embed = _mgr!.Create(null, provider, oldOptions);
-        _embed.HoverChanged += OnHoverChanged;
-        _embed.RightClicked += (_, _) => ShowMenu();
-        _embed.Clicked += (_, _) => Feedback("单击事件触发 ✅");
-        _embed.DoubleClicked += (_, _) =>
-        {
-            Feedback("双击触发 → 打开任务管理器");
-            Process.Start("taskmgr");
-        };
-
-        Feedback($"显示模式 → {oldOptions.DisplayMode}");
+        Feedback($"显示模式 → {_embed.DisplayMode}");
     }
 
     private static void CmdCompactMode()
@@ -242,7 +216,7 @@ internal static class Program
             Font = font, Bounds = new Rectangle(0, 38, 160, 30), TextAlign = ContentAlignment.MiddleLeft,
             Cursor = Cursors.Hand,
         };
-        btnExit.Click += (_, _) => { menu.Close(); if (_embed != null) _mgr?.Dispose(_embed); };
+        btnExit.Click += (_, _) => { menu.Close(); if (_embed != null) _embed.Dispose(); };
         btnExit.MouseEnter += (_, _) => btnExit.BackColor = Color.FromArgb(60, 60, 60);
         btnExit.MouseLeave += (_, _) => btnExit.BackColor = Color.Transparent;
 
@@ -333,7 +307,7 @@ internal static class Program
         return new()
         {
             new() { Label = "CPU",  Value = "7 %" },
-            new() { Label = "温度", Value = "92 °C",    Color = _colorCycle[_colorIndex] },
+            new() { Label = "温度", Value = "92 °C",    ValueColor = _colorCycle[_colorIndex] },
             new() { Label = "内存", Value = "7.8 / 16 GB" },
             new() { Label = "网速", Value = "1.2 Gbps" },
             new() { Label = "↑ 25 MB/s ↓ 12 MB/s", ShowLabel = false },

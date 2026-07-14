@@ -7,8 +7,8 @@ internal class TaskbarBizHelper
 {
     private readonly Form _form;
     private readonly TaskbarWinHelper _winHelper;
-    private readonly TaskbarEmbedOptions _options;
 
+    private readonly string _targetDevice;
     private Rectangle _taskbarRect = Rectangle.Empty;
     private int _taskbarHeight = 32;
     private IntPtr _hTaskbar = IntPtr.Zero;
@@ -24,17 +24,20 @@ internal class TaskbarBizHelper
     public Color TransparentKey => _transparentKey;
     public bool LastIsLightTheme => _lastIsLightTheme;
 
+    /// <summary>鼠标穿透状态（由外部设置后 CheckTheme 使用）</summary>
+    public bool ClickThrough { get; set; }
+
     /// <summary>
     /// 当前是否允许靠左对齐（仅 Win11 + 任务栏居中方可用）
     /// </summary>
     public bool CanAlignLeft =>
         _winHelper.IsWin11 && TaskbarWinHelper.IsCenterAligned();
 
-    public TaskbarBizHelper(Form form, TaskbarEmbedOptions options, TaskbarWinHelper winHelper)
+    public TaskbarBizHelper(Form form, TaskbarWinHelper winHelper, string targetDevice)
     {
         _form = form;
-        _options = options;
         _winHelper = winHelper;
+        _targetDevice = targetDevice;
     }
 
     // ========== 样式与主题 ==========
@@ -45,41 +48,19 @@ internal class TaskbarBizHelper
         if (!force && isLight == _lastIsLightTheme) return;
         _lastIsLightTheme = isLight;
 
-        // 自定义颜色 → 用最接近的纯色
-        if (_options.Colors?.BackgroundHex != null)
-        {
-            try
-            {
-                var customColor = ColorTranslator.FromHtml(_options.Colors.BackgroundHex);
-                _transparentKey = MakeOpaque(customColor);
-            }
-            catch
-            {
-                _transparentKey = Color.Black;
-            }
-        }
-        else
-        {
-            // 自适应跟随系统：生成一个与任务栏背景相近的颜色作为透明键
-            _transparentKey = isLight
-                ? Color.FromArgb(210, 210, 211)
-                : Color.FromArgb(40, 40, 41);
-        }
+        // 背景色始终自动跟随系统主题
+        _transparentKey = isLight
+            ? Color.FromArgb(210, 210, 211)
+            : Color.FromArgb(40, 40, 41);
 
-        _winHelper.ApplyLayeredStyle(_transparentKey, _options.ClickThrough);
+        _winHelper.ApplyLayeredStyle(_transparentKey, ClickThrough);
     }
-
-    /// <summary>
-    /// 将可能半透明的颜色转为纯色（防止 Alt+Tab 预览时的透明瑕疵）
-    /// </summary>
-    private static Color MakeOpaque(Color c) =>
-        c.A < 255 ? Color.FromArgb(255, c.R, c.G, c.B) : c;
 
     // ========== 布局与定位 ==========
 
     public void FindHandles()
     {
-        var handles = _winHelper.FindHandles(_options.TargetMonitor);
+        var handles = _winHelper.FindHandles(_targetDevice);
         _hTaskbar = handles.hTaskbar;
         _hTray = handles.hTray;
     }
@@ -99,13 +80,13 @@ internal class TaskbarBizHelper
 
     public void UpdateTaskbarRect()
     {
-        _taskbarRect = _winHelper.GetTaskbarRect(_hTaskbar, _options.TargetMonitor);
+        _taskbarRect = _winHelper.GetTaskbarRect(_hTaskbar, _targetDevice);
         _taskbarHeight = Math.Max(24, _taskbarRect.Height);
     }
 
     public bool IsVertical() => _taskbarRect.Height > _taskbarRect.Width;
 
-    public void UpdatePlacement(int panelWidth)
+    public void UpdatePlacement(int panelWidth, bool alignLeft)
     {
         if (_hTaskbar == IntPtr.Zero) return;
 
@@ -118,7 +99,7 @@ internal class TaskbarBizHelper
             if (_winHelper.UsesInternalLayout)
             {
                 _winHelper.SetPosition(_hTaskbar, 0, 0, _taskbarRect.Width, _form.Height,
-                    _options.ManualOffset, _options.AlignLeft && CanAlignLeft);
+                    0, alignLeft && CanAlignLeft);
                 return;
             }
 
@@ -129,7 +110,7 @@ internal class TaskbarBizHelper
                     bottomLimit = trayRect.Top;
             }
 
-            topScreen = bottomLimit - _form.Height - _options.ManualOffset;
+            topScreen = bottomLimit - _form.Height;  // ManualOffset removed (0)
             if (topScreen < _taskbarRect.Top) topScreen = _taskbarRect.Top;
 
             _winHelper.SetPosition(_hTaskbar, leftScreen, topScreen, _taskbarRect.Width, _form.Height);
@@ -143,17 +124,15 @@ internal class TaskbarBizHelper
         bool isPrimary = currentScreen.Primary;
 
         int rawWidgetWidth = TaskbarWinHelper.GetWidgetsWidth();
-        int manualOffset = _options.ManualOffset;
-        int leftModeTotalOffset = rawWidgetWidth + manualOffset;
+        int leftModeTotalOffset = rawWidgetWidth;                     // ManualOffset 移除
         int sysRightAvoid = sysCentered ? 0 : rawWidgetWidth;
-        int rightModeTotalOffset = sysRightAvoid + manualOffset;
+        int rightModeTotalOffset = sysRightAvoid;                     // ManualOffset 移除
 
         int timeWidth = _winHelper.IsWin11 ? 90 : 0;
-        bool alignLeft = _options.AlignLeft && CanAlignLeft;
 
         topScreen = _taskbarRect.Top;
 
-        if (alignLeft)
+        if (alignLeft && CanAlignLeft)
         {
             int startX = _taskbarRect.Left;
             if (leftModeTotalOffset > 0) startX += leftModeTotalOffset;
@@ -164,7 +143,7 @@ internal class TaskbarBizHelper
             if (_winHelper.UsesInternalLayout)
             {
                 _winHelper.SetPosition(_hTaskbar, 0, 0, panelWidth, _taskbarHeight,
-                    _options.ManualOffset, _options.AlignLeft && CanAlignLeft);
+                    0, alignLeft && CanAlignLeft);
                 return;
             }
 
@@ -180,5 +159,4 @@ internal class TaskbarBizHelper
 
         _winHelper.SetPosition(_hTaskbar, leftScreen, topScreen, panelWidth, _taskbarHeight);
     }
-
-    }
+}

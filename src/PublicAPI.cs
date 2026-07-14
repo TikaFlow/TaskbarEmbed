@@ -1,7 +1,7 @@
 namespace TaskbarEmbed;
 
 /// <summary>
-/// 任务栏中显示的一个数据项：标签 + 数值 + 自定义颜色
+/// 任务栏中显示的一个数据项：标签 + 数值 + 可自定义颜色
 /// </summary>
 public class TaskbarItem
 {
@@ -12,60 +12,40 @@ public class TaskbarItem
     public string? Value { get; set; }
 
     /// <summary>
-    /// 数值颜色 — "auto"、色名（红/橙/黄/绿/青/蓝/紫/黑/白）或 #hex；null → 跟随主题
+    /// 标签文字色 — "auto"、色名（红/橙/黄/绿/青/蓝/紫/黑/白）或 #hex；null = 继承 embed 的 LabelColor
     /// </summary>
-    public string? Color { get; set; }
+    public string? LabelColor { get; set; }
+
+    /// <summary>
+    /// 数值文字色 — "auto"、色名（红/橙/黄/绿/青/蓝/紫/黑/白）或 #hex；null = 继承 embed 的 ValueColor
+    /// </summary>
+    public string? ValueColor { get; set; }
 
     /// <summary>是否显示标签（false 时仅显示 Value，左对齐）</summary>
     public bool ShowLabel { get; set; } = true;
 
     /// <summary>
-    /// 常规模式下标签与值的间距（null = 使用全局 InnerSpacing，需同时设置 GapRegular + GapLarge）
+    /// 标签与值的间距（px），null = 继承 embed 的 InnerSpacing
     /// </summary>
-    public int? GapRegular { get; set; }
-
-    /// <summary>
-    /// 大字模式下标签与值的间距（需 >= GapRegular > 0，与 GapRegular 同时设置才生效）
-    /// </summary>
-    public int? GapLarge { get; set; }
+    public int? InnerSpacing { get; set; }
 }
 
 /// <summary>
-/// 任务栏字体配置
+/// 任务栏视觉样式——作为批量模板，通过三层继承（Manager → Embed → Item）生效
 /// </summary>
-public class TaskbarFontConfig
+public class TaskbarStyle
 {
-    /// <summary>字体名称（默认 "Microsoft YaHei UI"）</summary>
-    public string Family { get; set; } = "Microsoft YaHei UI";
+    /// <summary>标签文字色 — "auto"、色名 或 #hex；null = "auto" = 跟随主题（浅色=黑，深色=白）</summary>
+    public string? LabelColor { get; set; }
 
-    /// <summary>字号（磅，默认 9）</summary>
-    public float Size { get; set; } = 9f;
+    /// <summary>数值文字色 — "auto"、色名 或 #hex；null = 跟随 LabelColor</summary>
+    public string? ValueColor { get; set; }
 
-    /// <summary>是否加粗</summary>
-    public bool Bold { get; set; } = false;
+    /// <summary>项间距（px，含管道符 `|` 空间）；null = 6</summary>
+    public int? ItemSpacing { get; set; }
 
-    /// <summary>项间距（px）</summary>
-    public int ItemSpacing { get; set; } = 6;
-
-    /// <summary>标签与数值间距（px，全局默认值，可被 item 级 GapRegular/GapLarge 覆盖）</summary>
-    public int InnerSpacing { get; set; } = 6;
-
-    /// <summary>垂直内边距（px）</summary>
-    public int VerticalPadding { get; set; } = 4;
-}
-
-/// <summary>
-/// 任务栏颜色配置
-/// </summary>
-public class TaskbarColorConfig
-{
-    /// <summary>背景色（null = 自动跟随系统主题）</summary>
-    public string? BackgroundHex { get; set; }
-
-    /// <summary>
-    /// 标签文字色 — "auto"、色名 或 #hex；auto → 浅色主题黑(#272822)、深色主题白(#FDFFF1)
-    /// </summary>
-    public string? LabelColor { get; set; } = "auto";
+    /// <summary>标签与数值间距（px，大字模式自动 +2）；null = 6</summary>
+    public int? InnerSpacing { get; set; }
 }
 
 /// <summary>刷新速率（Fast=500ms / Medium=1000ms / Slow=2000ms）</summary>
@@ -89,7 +69,7 @@ public enum TaskbarDisplayMode
 }
 
 /// <summary>
-/// 任务栏嵌入选项
+/// 任务栏嵌入配置项（行为配置，不参与样式继承）
 /// </summary>
 public class TaskbarEmbedOptions
 {
@@ -105,12 +85,6 @@ public class TaskbarEmbedOptions
     /// <summary>是否靠左对齐（仅 Win11 有效，Win10 强制靠右）</summary>
     public bool AlignLeft { get; set; } = true;
 
-    /// <summary>手动偏移量（px）</summary>
-    public int ManualOffset { get; set; } = 0;
-
-    /// <summary>目标显示器设备名（null = 自动检测主显示器）</summary>
-    public string? TargetMonitor { get; set; }
-
     /// <summary>是否启用大字模式（字号 10 + 加粗，默认关闭）</summary>
     public bool LargeMode { get; set; } = false;
 
@@ -118,10 +92,4 @@ public class TaskbarEmbedOptions
     /// 是否启用紧凑模式（false = 整齐模式：奇偶项分上下行且列宽对齐；true = 紧凑模式：按内容平衡两行宽度）
     /// </summary>
     public bool CompactMode { get; set; } = false;
-
-    /// <summary>字体配置</summary>
-    public TaskbarFontConfig? Font { get; set; }
-
-    /// <summary>颜色配置</summary>
-    public TaskbarColorConfig? Colors { get; set; }
 }

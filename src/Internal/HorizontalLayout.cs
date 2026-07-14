@@ -11,12 +11,14 @@ internal class HorizontalLayout
 
     private readonly TaskbarFontConfig _fontConfig;
     private readonly int _defaultGap;
+    private readonly bool _isLarge;
     private readonly float _dpiScale;
 
     public HorizontalLayout(TaskbarFontConfig fontConfig)
     {
         _fontConfig = fontConfig;
         _defaultGap = fontConfig.InnerSpacing;
+        _isLarge = fontConfig.Size >= 10 && fontConfig.Bold;
         using var g = Graphics.FromHwnd(IntPtr.Zero);
         _dpiScale = g.DpiX / 96f;
     }
@@ -72,16 +74,11 @@ internal class HorizontalLayout
         return hasLabel || hasValue;
     }
 
-    /// <summary>获取 item 的有效间距（优先 per-item 配置，否则全局默认）</summary>
+    /// <summary>获取 item 的有效间距（优先 per-item 配置，否则全局默认；大字模式 +2）</summary>
     private int GetEffectiveGap(TaskbarItem item)
     {
-        bool isLarge = _fontConfig.Size >= 10 && _fontConfig.Bold;
-        if (item.GapRegular.HasValue && item.GapLarge.HasValue
-            && item.GapRegular.Value > 0 && item.GapLarge.Value >= item.GapRegular.Value)
-        {
-            return isLarge ? item.GapLarge.Value : item.GapRegular.Value;
-        }
-        return _defaultGap;
+        int baseGap = item.InnerSpacing ?? _defaultGap;
+        return _isLarge ? baseGap + 2 : baseGap;
     }
 
     /// <summary>测量管道符 `|` 的宽度</summary>
@@ -164,7 +161,7 @@ internal class HorizontalLayout
             {
                 Label = items[i].Label,
                 Value = items[i].Value,
-                Color = items[i].Color,
+                LabelColor = items[i].LabelColor, ValueColor = items[i].ValueColor,
                 ShowLabel = items[i].ShowLabel,
                 Bounds = new Rectangle(x, S(padV), widths[i], rowH),
             });
@@ -230,7 +227,7 @@ internal class HorizontalLayout
             rendered.Add(new RenderedItem
             {
                 Label = items[i].Label, Value = items[i].Value,
-                Color = items[i].Color,
+                LabelColor = items[i].LabelColor, ValueColor = items[i].ValueColor,
                 ShowLabel = items[i].ShowLabel,
                 Bounds = new Rectangle(x, vOff, w[i], rowH - vOff),
             });
@@ -244,7 +241,7 @@ internal class HorizontalLayout
             rendered.Add(new RenderedItem
             {
                 Label = items[i].Label, Value = items[i].Value,
-                Color = items[i].Color,
+                LabelColor = items[i].LabelColor, ValueColor = items[i].ValueColor,
                 ShowLabel = items[i].ShowLabel,
                 Bounds = new Rectangle(x, rowH + S(2), w[i], rowH - S(2)),
             });
@@ -314,7 +311,7 @@ internal class HorizontalLayout
                 {
                     Label = items[idx].Label,
                     Value = items[idx].Value,
-                    Color = items[idx].Color,
+                    LabelColor = items[idx].LabelColor, ValueColor = items[idx].ValueColor,
                     ShowLabel = items[idx].ShowLabel,
                     Bounds = new Rectangle(x, vOff, colWidths[col], rowH - vOff),
                 });
@@ -333,7 +330,7 @@ internal class HorizontalLayout
                 {
                     Label = items[idx].Label,
                     Value = items[idx].Value,
-                    Color = items[idx].Color,
+                    LabelColor = items[idx].LabelColor, ValueColor = items[idx].ValueColor,
                     ShowLabel = items[idx].ShowLabel,
                     Bounds = new Rectangle(x, rowH + S(2), colWidths[col], rowH - S(2)),
                 });

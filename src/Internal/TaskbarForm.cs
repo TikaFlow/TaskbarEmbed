@@ -18,7 +18,13 @@ internal class TaskbarForm : Form
     private List<RenderedItem>? _renderedItems;
     private readonly TaskbarTooltipHelper _tooltipHelper;
     private DateTime _lastFindHandleTime = DateTime.MinValue;
-    private bool _doubleClickFlag;   // 双击标记，用于抑制 WM_LBUTTONUP 触发右击中的左击误触
+    private bool _doubleClickFlag;
+
+    // ─── 样式缓存 ───
+    private string _labelColor = "auto";
+    private string? _valueColor;
+    private int _itemSpacing = 6;
+    private int _innerSpacing = 6;
 
     private const int WM_RBUTTONDOWN = 0x0204;
     private const int WM_RBUTTONUP = 0x0205;
@@ -27,24 +33,16 @@ internal class TaskbarForm : Form
 
     public IntPtr TaskbarHandle => _bizHelper.HandleTaskbar;
 
-    /// <summary>
-    /// 双击事件
-    /// </summary>
+    /// <summary>双击事件</summary>
     public event EventHandler? DoubleClicked;
 
-    /// <summary>
-    /// 单击事件
-    /// </summary>
+    /// <summary>单击事件</summary>
     public event EventHandler? Clicked;
 
-    /// <summary>
-    /// 右键点击事件——右键按下时触发，调用方自行决定弹窗行为
-    /// </summary>
+    /// <summary>右键点击事件——右键按下时触发，调用方自行决定弹窗行为</summary>
     public event EventHandler<EventArgs>? RightClicked;
 
-    /// <summary>
-    /// 悬停状态变化事件——true=悬停触发(延迟400ms后), false=鼠标离开
-    /// </summary>
+    /// <summary>悬停状态变化事件——true=悬停触发(延迟400ms后), false=鼠标离开</summary>
     public event EventHandler<bool>? HoverChanged;
 
     /// <summary>是否靠左对齐（Win11 有效，Win10 强制 false）</summary>
@@ -55,7 +53,7 @@ internal class TaskbarForm : Form
         {
             if (!_winHelper.IsWin11) { _options.AlignLeft = false; return; }
             _options.AlignLeft = value;
-            try { _bizHelper.UpdatePlacement(Width); } catch { }
+            try { _bizHelper.UpdatePlacement(Width, value); } catch { }
         }
     }
 
@@ -64,13 +62,22 @@ internal class TaskbarForm : Form
 
     public TaskbarForm(
         Func<List<TaskbarItem>> dataSource,
-        TaskbarEmbedOptions options)
+        TaskbarEmbedOptions options,
+        TaskbarStyle resolvedStyle,
+        string targetDevice)
     {
         _dataSource = dataSource;
         _options = options;
 
+        // 初始化样式缓存
+        _labelColor = resolvedStyle.LabelColor ?? "auto";
+        _valueColor = resolvedStyle.ValueColor;
+        _itemSpacing = resolvedStyle.ItemSpacing ?? 6;
+        _innerSpacing = resolvedStyle.InnerSpacing ?? 6;
+
         _winHelper = new TaskbarWinHelper(this);
-        _bizHelper = new TaskbarBizHelper(this, _options, _winHelper);
+        _bizHelper = new TaskbarBizHelper(this, _winHelper, targetDevice);
+        _bizHelper.ClickThrough = _options.ClickThrough;
 
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
@@ -89,18 +96,40 @@ internal class TaskbarForm : Form
 
         _tooltipHelper = new TaskbarTooltipHelper(this, hovering => HoverChanged?.Invoke(this, hovering));
 
-        // 刷新样式
-        TaskbarRenderer.ReloadStyle(_options.Font, _options.Colors);
+        // 初始化字体 + 颜色
+        ReloadRenderer();
 
         Tick();
     }
 
-    /// <summary>
-    /// 点击穿透模式切换
-    /// </summary>
+    /// <summary>刷新 renderer 的字体和颜色配置（大字模式变化 + 样式变化时调用）</summary>
+    private void ReloadRenderer()
+    {
+        float fontSize = _options.LargeMode ? 10f : 9f;
+        bool bold = _options.LargeMode;
+        TaskbarRenderer.ReloadFont(fontSize, bold);
+        TaskbarRenderer.SetEmbedColors(_labelColor, _valueColor);
+    }
+
+    /// <summary>更新样式值并反映到渲染（颜色变化时调用）</summary>
+    internal void UpdateStyle(string labelColor, string? valueColor, int itemSpacing, int innerSpacing)
+    {
+        _labelColor = labelColor;
+        _valueColor = valueColor;
+        _itemSpacing = itemSpacing;
+        _innerSpacing = innerSpacing;
+
+        TaskbarRenderer.SetEmbedColors(_labelColor, _valueColor);
+
+        if (!IsDisposed)
+            Invalidate();
+    }
+
+    /// <summary>点击穿透模式切换</summary>
     public void SetClickThrough(bool enabled)
     {
         _options.ClickThrough = enabled;
+        _bizHelper.ClickThrough = enabled;
         _bizHelper.CheckTheme(true);
     }
 
@@ -110,7 +139,7 @@ internal class TaskbarForm : Form
     /// <summary>应用大字模式切换（刷新字体 + 重布局）</summary>
     public void ApplyLargeMode()
     {
-        TaskbarRenderer.ReloadStyle(_options.Font, _options.Colors);
+        ReloadRenderer();
         ForceTick();
         Invalidate();
     }
@@ -149,7 +178,6 @@ internal class TaskbarForm : Form
         {
             if (_doubleClickFlag)
             {
-                // 双击末端会跟一个 WM_LBUTTONUP，丢弃
                 _doubleClickFlag = false;
                 return;
             }
@@ -192,12 +220,11 @@ internal class TaskbarForm : Form
             {
                 _bizHelper.FindHandles();
 
-                // Explorer 重启可能销毁了我们的 WS_CHILD 窗口，重建句柄
                 if (!IsDisposed && !IsHandleCreated)
                     CreateHandle();
 
                 _bizHelper.AttachToTaskbar();
-                _bizHelper.CheckTheme(true);   // 新句柄需要重新设置透明色键 + Layered 样式
+                _bizHelper.CheckTheme(true);
 
                 _lastFindHandleTime = DateTime.Now;
             }
@@ -212,7 +239,6 @@ internal class TaskbarForm : Form
             _items = nextItems;
             _bizHelper.UpdateTaskbarRect();
 
-            // 过滤无渲染内容的项
             var hasContent = _items.Where(i =>
                 (i.ShowLabel && !string.IsNullOrEmpty(i.Label) && i.Label != " ")
                 || !string.IsNullOrEmpty(i.Value)).ToList();
@@ -220,26 +246,35 @@ internal class TaskbarForm : Form
             // ── 布局计算 ──
             if (_bizHelper.IsVertical())
             {
-                // 垂直任务栏空间不足，水平文字渲染不可读，直接隐藏
                 Width = 0;
                 Height = 0;
                 _renderedItems = null;
                 return;
             }
-        else
-        {
-            var layout = new HorizontalLayout(_options.Font ?? new TaskbarFontConfig());
-            var (rendered, panelWidth) = layout.Build(hasContent, _bizHelper.Height, _options.DisplayMode,
-                compactMode: _options.CompactMode);
+            else
+            {
+                // 构造字体配置（字体硬编码，间距来自样式）
+                var fontConfig = new TaskbarFontConfig
+                {
+                    Size = _options.LargeMode ? 10f : 9f,
+                    Bold = _options.LargeMode,
+                    VerticalPadding = _options.LargeMode ? 3 : 4,
+                    ItemSpacing = _itemSpacing,
+                    InnerSpacing = _innerSpacing,
+                };
 
-            Width = panelWidth;
-            Height = _bizHelper.Height;
+                var layout = new HorizontalLayout(fontConfig);
+                var (rendered, panelWidth) = layout.Build(hasContent, _bizHelper.Height, _options.DisplayMode,
+                    compactMode: _options.CompactMode);
 
-            _renderedItems = rendered;
-            _bizHelper.UpdatePlacement(Width);
-        }
+                Width = panelWidth;
+                Height = _bizHelper.Height;
 
-        Invalidate();
+                _renderedItems = rendered;
+                _bizHelper.UpdatePlacement(Width, _options.AlignLeft && _bizHelper.CanAlignLeft);
+            }
+
+            Invalidate();
         }
         catch
         {
@@ -275,5 +310,4 @@ internal class TaskbarForm : Form
             return cp;
         }
     }
-
-    }
+}

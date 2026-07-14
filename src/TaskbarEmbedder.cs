@@ -2,13 +2,26 @@ namespace TaskbarEmbed;
 
 /// <summary>
 /// 任务栏嵌入窗口——每个 target（显示器）对应一个实例
-/// 属性/事件直接操作，生命周期通过 TaskbarManager 统一管理
+/// 生命周期通过 TaskbarManager 统一管理，属性直接修改即可反映到渲染
 /// </summary>
 public class TaskbarEmbedder
 {
     internal readonly Internal.TaskbarForm _form;
     internal readonly TaskbarEmbedOptions _options;
     internal bool _disposed;
+
+    // 目标 key（管理器字典中的键）
+    internal readonly string _resolvedKey;
+
+    // 管理器引用（用于 Dispose 时解引用）
+    private readonly TaskbarManager _manager;
+
+    // ─── 样式字段 ───
+
+    private string _labelColor = "auto";
+    private string? _valueColor;
+    private int _itemSpacing = 6;
+    private int _innerSpacing = 6;
 
     // 事件转发
     internal EventHandler? _rightClicked;
@@ -19,23 +32,20 @@ public class TaskbarEmbedder
     internal TaskbarEmbedder(
         Func<List<TaskbarItem>> dataSource,
         TaskbarEmbedOptions options,
-        string target)
+        TaskbarStyle resolvedStyle,
+        string resolvedKey,
+        TaskbarManager manager)
     {
         _options = options;
+        _resolvedKey = resolvedKey;
+        _manager = manager;
 
-        // 构造时应用 LargeMode 字体配置
-        if (_options.LargeMode)
-        {
-            _options.Font ??= new TaskbarFontConfig();
-            _options.Font.Size = 10;
-            _options.Font.Bold = true;
-            _options.Font.VerticalPadding = 3;
-        }
+        // 从解析后的 Style 初始化样式字段
+        ApplyStyle(resolvedStyle);
 
-        _options.TargetMonitor = target;
-        Target = string.IsNullOrEmpty(target) ? "(primary)" : target;
+        Target = string.IsNullOrEmpty(resolvedKey) ? "(primary)" : resolvedKey;
 
-        _form = new Internal.TaskbarForm(dataSource, options);
+        _form = new Internal.TaskbarForm(dataSource, options, resolvedStyle, resolvedKey);
 
         _form.RightClicked += (s, e) => _rightClicked?.Invoke(s, e);
         _form.Clicked += (s, e) => _clicked?.Invoke(s, e);
@@ -45,7 +55,17 @@ public class TaskbarEmbedder
         _form.Show();
     }
 
-    // ────────────── 属性 ──────────────
+    /// <summary>用 TaskbarStyle 批量更新样式字段（全量覆盖，不合并）</summary>
+    private void ApplyStyle(TaskbarStyle style)
+    {
+        _labelColor = style.LabelColor ?? "auto";
+        _valueColor = style.ValueColor;
+        _itemSpacing = style.ItemSpacing ?? 6;
+        _innerSpacing = style.InnerSpacing ?? 6;
+        _form?.UpdateStyle(_labelColor, _valueColor, _itemSpacing, _innerSpacing);
+    }
+
+    // ────────────── 只读属性 ──────────────
 
     /// <summary>显示器设备名</summary>
     public string Target { get; }
@@ -55,6 +75,8 @@ public class TaskbarEmbedder
 
     /// <summary>嵌入窗体的窗口句柄（用于弹窗等场景）</summary>
     public IntPtr WindowHandle => _form?.IsDisposed == false ? _form.Handle : IntPtr.Zero;
+
+    // ────────────── 配置属性（读写） ──────────────
 
     /// <summary>是否靠左对齐（Win11 有效；Win10 强制 false）</summary>
     public bool AlignLeft
@@ -80,7 +102,16 @@ public class TaskbarEmbedder
     }
 
     /// <summary>显示模式（单行/双行）</summary>
-    public TaskbarDisplayMode DisplayMode => _options.DisplayMode;
+    public TaskbarDisplayMode DisplayMode
+    {
+        get => _options.DisplayMode;
+        set
+        {
+            if (_options.DisplayMode == value) return;
+            _options.DisplayMode = value;
+            if (IsEmbedded) _form.ForceTick();
+        }
+    }
 
     /// <summary>是否启用大字模式（字号 10 + 加粗）</summary>
     public bool LargeMode
@@ -90,19 +121,6 @@ public class TaskbarEmbedder
         {
             if (_options.LargeMode == value) return;
             _options.LargeMode = value;
-            _options.Font ??= new TaskbarFontConfig();
-            if (value)
-            {
-                _options.Font.Size = 10;
-                _options.Font.Bold = true;
-                _options.Font.VerticalPadding = 3;
-            }
-            else
-            {
-                _options.Font.Size = 9;
-                _options.Font.Bold = false;
-                _options.Font.VerticalPadding = 4;
-            }
             if (IsEmbedded) _form.ApplyLargeMode();
         }
     }
@@ -115,6 +133,54 @@ public class TaskbarEmbedder
         {
             if (_options.CompactMode == value) return;
             _options.CompactMode = value;
+            if (IsEmbedded) _form.ForceTick();
+        }
+    }
+
+    // ────────────── 样式属性（读写，反映到下次渲染） ──────────────
+
+    /// <summary>标签文字色 — "auto"、色名 或 #hex；"auto" = 跟随主题</summary>
+    public string LabelColor
+    {
+        get => _labelColor;
+        set
+        {
+            _labelColor = value ?? "auto";
+            _form?.UpdateStyle(_labelColor, _valueColor, _itemSpacing, _innerSpacing);
+        }
+    }
+
+    /// <summary>数值文字色 — "auto"、色名 或 #hex；null 或 "auto" = 跟随 LabelColor</summary>
+    public string? ValueColor
+    {
+        get => _valueColor;
+        set
+        {
+            _valueColor = value;
+            _form?.UpdateStyle(_labelColor, _valueColor, _itemSpacing, _innerSpacing);
+        }
+    }
+
+    /// <summary>项间距（px，含管道符 `|` 空间）</summary>
+    public int ItemSpacing
+    {
+        get => _itemSpacing;
+        set
+        {
+            if (_itemSpacing == value) return;
+            _itemSpacing = Math.Max(1, value);
+            if (IsEmbedded) _form.ForceTick();
+        }
+    }
+
+    /// <summary>标签与值间距（px，大字模式自动 +2）</summary>
+    public int InnerSpacing
+    {
+        get => _innerSpacing;
+        set
+        {
+            if (_innerSpacing == value) return;
+            _innerSpacing = Math.Max(1, value);
             if (IsEmbedded) _form.ForceTick();
         }
     }
@@ -147,5 +213,41 @@ public class TaskbarEmbedder
     {
         add => _hoverChanged += value;
         remove => _hoverChanged -= value;
+    }
+
+    // ────────────── 生命周期 ──────────────
+
+    /// <summary>显示嵌入窗口</summary>
+    public void Show()
+    {
+        if (!_disposed && !_form.IsDisposed)
+            _form.Show();
+    }
+
+    /// <summary>隐藏嵌入窗口</summary>
+    public void Hide()
+    {
+        if (!_disposed && !_form.IsDisposed)
+            _form.Hide();
+    }
+
+    /// <summary>强制刷新（重新获取数据 + 重新布局 + 重绘）</summary>
+    public void ForceRefresh()
+    {
+        if (!_disposed && !_form.IsDisposed)
+        {
+            _form.ForceTick();
+            _form.Invalidate();
+        }
+    }
+
+    /// <summary>释放此嵌入窗口（自动从管理器解引用）</summary>
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+
+        _manager.Unregister(_resolvedKey, this);
+        _form.Dispose();
     }
 }

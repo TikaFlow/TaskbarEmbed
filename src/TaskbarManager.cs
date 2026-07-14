@@ -16,7 +16,7 @@ namespace TaskbarEmbed;
 /// primary.Clicked += (_, _) => Console.WriteLine("单击");
 /// primary.AlignLeft = true;
 ///
-/// mgr.Dispose(monitor2);
+/// primary.Dispose();
 /// mgr.DisposeAll();
 /// </code>
 /// </example>
@@ -26,6 +26,36 @@ public class TaskbarManager : IDisposable
 
     private static TaskbarManager? _instance;
     private static readonly object _staticLock = new();
+
+    // 全局默认样式（内置默认 → 最后 SetDefaultStyle 覆盖）
+    private static TaskbarStyle? _defaultStyle;
+
+    private static readonly TaskbarStyle _builtinDefaults = new()
+    {
+        LabelColor = "auto",
+        ValueColor = null,
+        ItemSpacing = 6,
+        InnerSpacing = 6,
+    };
+
+    /// <summary>设置全局默认样式——仅对未来 Create() 调用生效</summary>
+    public static void SetDefaultStyle(TaskbarStyle style)
+    {
+        _defaultStyle = MergeStyle(style);
+    }
+
+    /// <summary>将 overlay 合并到内置硬编码默认，返回全量样式（所有值非 null）</summary>
+    private static TaskbarStyle MergeStyle(TaskbarStyle? overlay)
+    {
+        var b = _builtinDefaults;
+        return new TaskbarStyle
+        {
+            LabelColor = overlay?.LabelColor ?? b.LabelColor,
+            ValueColor = overlay?.ValueColor ?? b.ValueColor,
+            ItemSpacing = overlay?.ItemSpacing ?? b.ItemSpacing,
+            InnerSpacing = overlay?.InnerSpacing ?? b.InnerSpacing,
+        };
+    }
 
     private readonly Dictionary<string, TaskbarEmbedder> _embeds = new(StringComparer.OrdinalIgnoreCase);
     private readonly Mutex? _instanceMutex;
@@ -71,12 +101,14 @@ public class TaskbarManager : IDisposable
     /// </summary>
     /// <param name="target">显示器设备名（null 或空 = 主显示器）</param>
     /// <param name="dataSource">数据源回调</param>
-    /// <param name="options">可选配置</param>
+    /// <param name="options">可选配置（null = 全部用内建默认）</param>
+    /// <param name="style">可选样式覆盖（合并到当前 DefaultStyle 后作为 embed 初始样式）</param>
     /// <returns>TaskbarEmbedder 实例（同一 target 返回同一实例）</returns>
     public TaskbarEmbedder Create(
         string? target,
         Func<List<TaskbarItem>> dataSource,
-        TaskbarEmbedOptions? options = null)
+        TaskbarEmbedOptions? options = null,
+        TaskbarStyle? style = null)
     {
         ArgumentNullException.ThrowIfNull(dataSource);
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -86,6 +118,16 @@ public class TaskbarManager : IDisposable
 
         if (!IsWin11)
             options.AlignLeft = false;
+
+        // 合并样式：DefaultStyle 上覆盖 per-embed style
+        var baseStyle = _defaultStyle ?? MergeStyle(null);
+        var resolvedStyle = new TaskbarStyle
+        {
+            LabelColor = style?.LabelColor ?? baseStyle.LabelColor,
+            ValueColor = style?.ValueColor ?? baseStyle.ValueColor,
+            ItemSpacing = style?.ItemSpacing ?? baseStyle.ItemSpacing,
+            InnerSpacing = style?.InnerSpacing ?? baseStyle.InnerSpacing,
+        };
 
         lock (_embeds)
         {
@@ -97,7 +139,7 @@ public class TaskbarManager : IDisposable
                 _embeds.Remove(key);
             }
 
-            var embedder = new TaskbarEmbedder(dataSource, options, key);
+            var embedder = new TaskbarEmbedder(dataSource, options, resolvedStyle, key, this);
             _embeds[key] = embedder;
             return embedder;
         }
@@ -110,42 +152,6 @@ public class TaskbarManager : IDisposable
         {
             return _embeds.TryGetValue(target, out var embed) && !embed._disposed ? embed : null;
         }
-    }
-
-    /// <summary>显示嵌入窗口</summary>
-    public void Show(TaskbarEmbedder embed)
-    {
-        if (embed._disposed) return;
-        embed._form.Show();
-    }
-
-    /// <summary>隐藏嵌入窗口</summary>
-    public void Hide(TaskbarEmbedder embed)
-    {
-        if (embed._disposed) return;
-        embed._form.Hide();
-    }
-
-    /// <summary>强制刷新嵌入窗口</summary>
-    public void ForceRefresh(TaskbarEmbedder embed)
-    {
-        if (embed._disposed) return;
-        embed._form.ForceTick();
-        embed._form.Invalidate();
-    }
-
-    /// <summary>释放指定嵌入窗口</summary>
-    public void Dispose(TaskbarEmbedder embed)
-    {
-        if (embed._disposed) return;
-        embed._disposed = true;
-
-        lock (_embeds)
-        {
-            _embeds.Remove(embed.Target);
-        }
-
-        embed._form.Dispose();
     }
 
     /// <summary>释放所有嵌入窗口</summary>
@@ -184,7 +190,17 @@ public class TaskbarManager : IDisposable
         _instanceMutex?.Dispose();
     }
 
-    // ────────────── 辅助 ──────────────
+    // ────────────── 内部 ──────────────
+
+    /// <summary>从管理器字典中移除已释放的 embed</summary>
+    internal void Unregister(string resolvedKey, TaskbarEmbedder embed)
+    {
+        lock (_embeds)
+        {
+            if (_embeds.TryGetValue(resolvedKey, out var existing) && existing == embed)
+                _embeds.Remove(resolvedKey);
+        }
+    }
 
     private static string ResolveTarget(string? target)
     {
