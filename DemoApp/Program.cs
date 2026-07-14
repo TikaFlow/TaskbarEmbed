@@ -63,8 +63,8 @@ internal static class Program
                 case ConsoleKey.F:   DoUi(CmdRefresh); break;
                 case ConsoleKey.P:   DoUi(() => CmdToggle("鼠标穿透",   e => e.ClickThrough = !e.ClickThrough)); break;
                 case ConsoleKey.L:   DoUi(() => CmdToggle("靠左对齐",   e => e.AlignLeft = !e.AlignLeft)); break;
-                case ConsoleKey.T:   DoUi(() => { _hoverEnabled = !_hoverEnabled; if (!_hoverEnabled) CloseHoverWindow(); Feedback($"悬停演示 → {(_hoverEnabled ? "开" : "关")}"); }); break;
-                case ConsoleKey.C:   DoUi(() => { _rightClickEnabled = !_rightClickEnabled; Feedback($"右键响应 → {(_rightClickEnabled ? "开" : "关")}"); }); break;
+                case ConsoleKey.T:   DoUi(CmdToggleHover); break;
+                case ConsoleKey.C:   DoUi(CmdToggleRightClick); break;
                 case ConsoleKey.D:   DoUi(CmdToggleDisplayMode); break;
                 case ConsoleKey.B:   DoUi(() => CmdToggle("大字模式",   e => e.LargeMode = !e.LargeMode)); break;
                 case ConsoleKey.V:   DoUi(CmdCompactMode); break;
@@ -143,6 +143,19 @@ internal static class Program
             _ => "",
         };
         Feedback($"{name} → {val}");
+    }
+
+    private static void CmdToggleHover()
+    {
+        _hoverEnabled = !_hoverEnabled;
+        if (!_hoverEnabled) CloseHoverWindow();
+        Feedback($"悬停演示 -> {(_hoverEnabled ? "开" : "关")}");
+    }
+
+    private static void CmdToggleRightClick()
+    {
+        _rightClickEnabled = !_rightClickEnabled;
+        Feedback($"右键响应 -> {(_rightClickEnabled ? "开" : "关")}");
     }
 
     private static void CmdToggleDisplayMode()
