@@ -145,7 +145,8 @@ internal class TaskbarForm : Form
     {
         if (disposing)
         {
-            _winHelper?.RestoreTaskbar();
+            try { _winHelper?.RestoreTaskbar(); }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[TaskbarForm] RestoreTaskbar 异常: {ex.Message}"); }
             _timer.Stop();
             _timer.Dispose();
             _tooltipHelper?.Dispose();
