@@ -51,7 +51,8 @@ internal class TaskbarForm : Form
         {
             if (!_winHelper.IsWin11) { _options.AlignLeft = false; return; }
             _options.AlignLeft = value;
-            try { _bizHelper.UpdatePlacement(Width, value); } catch { }
+            try { _bizHelper.UpdatePlacement(Width, value); }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[TaskbarForm] AlignLeft 异常: {ex.Message}"); }
         }
     }
 
