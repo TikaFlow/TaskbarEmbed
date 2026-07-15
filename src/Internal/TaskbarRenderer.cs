@@ -126,7 +126,11 @@ internal sealed class TaskbarRenderer : IDisposable
         }
     }
 
-    public void Dispose() => _cachedFont?.Dispose();
+    public void Dispose()
+    {
+        _cachedFont?.Dispose();
+        _cachedFont = null;
+    }
 }
 
 /// <summary>
