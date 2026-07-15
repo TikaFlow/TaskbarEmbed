@@ -230,19 +230,24 @@ internal static class Program
         AppendMenu(hMenu, MF_SEPARATOR, 0, null);
         AppendMenu(hMenu, MF_STRING, 2, "退出");
 
-        var hWnd = _embed.WindowHandle;
-        var pos = Cursor.Position;
-        _ = SetForegroundWindow(hWnd);
-        uint cmd = TrackPopupMenu(hMenu, TPM_RETURNCMD, pos.X, pos.Y, 0, hWnd, IntPtr.Zero);
-        DestroyMenu(hMenu);
-
-        switch (cmd)
+        try
         {
-            case 1: Process.Start("taskmgr"); break;
-            case 2: _embed?.Dispose(); break;
-        }
+            var hWnd = _embed.WindowHandle;
+            var pos = Cursor.Position;
+            _ = SetForegroundWindow(hWnd);
+            uint cmd = TrackPopupMenu(hMenu, TPM_RETURNCMD, pos.X, pos.Y, 0, hWnd, IntPtr.Zero);
 
-        _menuShowing = false;
+            switch (cmd)
+            {
+                case 1: Process.Start("taskmgr"); break;
+                case 2: _embed?.Dispose(); break;
+            }
+        }
+        finally
+        {
+            DestroyMenu(hMenu);
+            _menuShowing = false;
+        }
     }
 
     // ═══════════════════════ 悬停 ═══════════════════════
