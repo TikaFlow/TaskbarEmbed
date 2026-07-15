@@ -46,7 +46,8 @@ internal static class Program
 
         Application.Run();
         _running = false;
-        if (_embed != null) _embed.Dispose();
+        CloseHoverWindow();
+        _embed?.Dispose();
     }
 
     // ─── 原生右键菜单（TrackPopupMenu）───
@@ -333,8 +334,11 @@ internal static class Program
     {
         if (_hoverForm != null)
         {
-            _hoverForm.Close();
-            _hoverForm.Dispose();
+            if (!_hoverForm.IsDisposed)
+            {
+                _hoverForm.Close();
+                _hoverForm.Dispose();
+            }
             _hoverForm = null;
         }
         _hoverFont?.Dispose();
