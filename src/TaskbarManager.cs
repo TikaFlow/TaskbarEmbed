@@ -220,9 +220,10 @@ public class TaskbarManager : IDisposable
 
     private static Mutex? TryAcquireMutex()
     {
+        Mutex? mutex = null;
         try
         {
-            var mutex = new Mutex(false, MUTEX_NAME);
+            mutex = new Mutex(false, MUTEX_NAME);
             if (mutex.WaitOne(0, false))
                 return mutex;
 
@@ -231,6 +232,9 @@ public class TaskbarManager : IDisposable
         }
         catch (AbandonedMutexException)
         {
+            // WaitOne 在 abandoned 时已 acquire 原始 mutex，直接返回
+            if (mutex != null)
+                return mutex;
             return new Mutex(false, MUTEX_NAME);
         }
         catch (UnauthorizedAccessException)
