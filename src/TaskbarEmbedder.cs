@@ -87,7 +87,7 @@ public class TaskbarEmbedder
         {
             if (!TaskbarManager.IsWin11) return;
             _options.AlignLeft = value;
-            try { _form.AlignLeft = value; } catch { }
+            _form.AlignLeft = value;
         }
     }
 
