@@ -207,8 +207,7 @@ internal class HorizontalLayout
 
         var font = TaskbarRenderer.GetFont(_fontConfig.Family, _fontConfig.Size, _fontConfig.Bold);
         int vOff = S(_fontConfig.VerticalPadding);
-        int halfH = taskbarHeight / 2;
-        int rowH = halfH;
+        int rowH = taskbarHeight / 2;
 
         // 计算每个 item 的宽度
         int n = items.Count;
@@ -289,8 +288,7 @@ internal class HorizontalLayout
 
         var font = TaskbarRenderer.GetFont(_fontConfig.Family, _fontConfig.Size, _fontConfig.Bold);
         int vOff = S(_fontConfig.VerticalPadding);
-        int halfH = taskbarHeight / 2;
-        int rowH = halfH;
+        int rowH = taskbarHeight / 2;
 
         // 计算所有项的天然宽度
         int n = items.Count;
