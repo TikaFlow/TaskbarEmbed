@@ -239,7 +239,8 @@ public class TaskbarManager : IDisposable
         }
         catch (UnauthorizedAccessException)
         {
-            return new Mutex(false, MUTEX_NAME);
+            // 无权限打开全局互斥体，放弃跨进程互斥
+            return null;
         }
     }
 }
