@@ -81,6 +81,7 @@ var mgr = TaskbarManager.GetOrCreate();
 | `Get(target)` | 获取指定 target 的嵌入窗口（不存在返回 null） |
 | `SetDefaultStyle(TaskbarStyle)` | 设置全局默认样式模板，仅影响之后创建的 embed |
 | `DisposeAll()` | 释放所有嵌入窗口 |
+| `Dispose()` | 释放管理器及所有资源（嵌入窗口 + Mutex + 清空静态引用） |
 
 | 属性 | 说明 |
 |------|------|
@@ -163,11 +164,11 @@ item.ValueColor → embed.ValueColor → embed.LabelColor → 主题黑/白
 
 | 色名 | 色值 | 色名 | 色值 |
 |------|------|------|------|
-| 黑 | `#131313` | 白 | `#F9F9F9` |
-| 红 | `#FF1B6A` | 橙 | `#FF6F1B` |
-| 黄 | `#FFD81B` | 绿 | `#2AFF1B` |
-| 青 | `#1BE9FF` | 蓝 | `#1BA2FF` |
-| 紫 | `#A01BFF` | | |
+| 黑 | `#1C1C1C` | 白 | `#FCFCFC` |
+| 红 | `#FC2C6C` | 橙 | `#FC6C2C` |
+| 黄 | `#FCFC2C` | 绿 | `#2CCC2C` |
+| 青 | `#1CFCFC` | 蓝 | `#2CACFC` |
+| 紫 | `#CC2CFC` | | |
 
 ### Win10 vs Win11
 

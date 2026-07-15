@@ -77,7 +77,7 @@ mgr.DisposeAll();           // 释放全部
 |------|------|
 | 静态 | `GetOrCreate()` / `IsWin11` / `SetDefaultStyle(TaskbarStyle)` |
 | 管理 | `Create(target, dataSource, options?, style?)` / `Get(target)` |
-| 生命周期 | `DisposeAll()` |
+| 生命周期 | `DisposeAll()` / `Dispose()` |
 
 - `GetOrCreate()` 返回管理器单例；首次创建时 Win10 进程尝试全局 Mutex 锁定
 - `SetDefaultStyle()` 设置全局默认样式模板，仅影响之后创建的新 embed
@@ -158,13 +158,13 @@ TaskbarManager (管理器单例, IDisposable)
 6. **Win10 策略**通过挤占 `MSTaskSwWClass` 腾出空间；**Win11 策略**通过 `SetParent` 挂载到 `Shell_TrayWnd`
 7. 悬停检测始终使用坐标轮询（100ms），适应内嵌分层窗口的鼠标事件特性
 8. **垂直任务栏自动隐藏**：检测到任务栏非水平时（`IsVertical()` 为 `true`），将嵌入窗口尺寸设为 0 并跳过渲染；任务栏恢复水平后下一轮 Tick 自动恢复正常显示
-10. **多显示器支持**：`TaskbarWinHelper.FindHandles()` 通过 `Screen.DeviceName` 匹配，副显示器查找 `Shell_SecondaryTrayWnd`
-11. **Win11 居中任务栏感知**：`IsCenterAligned()` 读取注册表 `TaskbarAl`，可正确补偿左/右偏移
-12. **Win11 小组件宽度感知**：`GetWidgetsWidth()` 检测 `MicrosoftWindows.Client.WebExperience*` 包是否存在及 `TaskbarDa` 注册表值，自动预留空间
-13. **管道符 `|` 项间分隔**：`TaskbarRenderer.Render()` 在同行相邻项之间自动渲染 `|` 分隔线，间距平分
-14. **Config/Style 分离**：`TaskbarEmbedOptions` 仅含行为配置（无样式继承）；`TaskbarStyle` 统一管理视觉样式，三层继承（Manager.SetDefaultStyle → Create(style?) → Item 属性）
-15. **字体/背景色固定跟随系统**：使用 `Microsoft YaHei UI` 默认字体（字号/加粗由 LargeMode 控制），背景色始终自动跟随系统主题
-16. **内容区内边距代替窗口偏移**：窗口贴齐系统组件（0px 修正），通过 `HorizontalLayout.HorzPadding = 8` 在内容区左右各留 8px padding，保证靠左/靠右对齐时视觉均有呼吸空间
+9. **多显示器支持**：`TaskbarWinHelper.FindHandles()` 通过 `Screen.DeviceName` 匹配，副显示器查找 `Shell_SecondaryTrayWnd`
+10. **Win11 居中任务栏感知**：`IsCenterAligned()` 读取注册表 `TaskbarAl`，可正确补偿左/右偏移
+11. **Win11 小组件宽度感知**：`GetWidgetsWidth()` 检测 `MicrosoftWindows.Client.WebExperience*` 包是否存在及 `TaskbarDa` 注册表值，自动预留空间
+12. **管道符 `|` 项间分隔**：`TaskbarRenderer.Render()` 在同行相邻项之间自动渲染 `|` 分隔线，间距平分
+13. **Config/Style 分离**：`TaskbarEmbedOptions` 仅含行为配置（无样式继承）；`TaskbarStyle` 统一管理视觉样式，三层继承（Manager.SetDefaultStyle → Create(style?) → Item 属性）
+14. **字体/背景色固定跟随系统**：使用 `Microsoft YaHei UI` 默认字体（字号/加粗由 LargeMode 控制），背景色始终自动跟随系统主题
+15. **内容区内边距代替窗口偏移**：窗口贴齐系统组件（0px 修正），通过 `HorizontalLayout.HorzPadding = 8` 在内容区左右各留 8px padding，保证靠左/靠右对齐时视觉均有呼吸空间
 
 ### Explorer 重启恢复
 
