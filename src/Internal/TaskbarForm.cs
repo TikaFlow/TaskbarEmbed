@@ -242,8 +242,9 @@ internal class TaskbarForm : Form
 
             Invalidate();
         }
-        catch
+        catch (Exception ex)
         {
+            System.Diagnostics.Debug.WriteLine($"[TaskbarForm] Render 异常: {ex.Message}");
         }
     }
 
