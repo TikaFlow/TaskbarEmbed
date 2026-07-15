@@ -115,8 +115,16 @@ public class TaskbarManager : IDisposable
         string key = ResolveTarget(target);
         options ??= new TaskbarEmbedOptions();
 
-        if (!IsWin11)
-            options.AlignLeft = false;
+        // 创建内部副本，不修改调用者的 options 对象（Win10 约束由内部处理）
+        var resolvedOptions = new TaskbarEmbedOptions
+        {
+            DisplayMode = options.DisplayMode,
+            RefreshRate = options.RefreshRate,
+            ClickThrough = options.ClickThrough,
+            AlignLeft = IsWin11 && options.AlignLeft,
+            LargeMode = options.LargeMode,
+            CompactMode = options.CompactMode,
+        };
 
         // 合并样式：DefaultStyle 上覆盖 per-embed style
         var baseStyle = _defaultStyle ?? MergeStyle(null);
@@ -138,7 +146,7 @@ public class TaskbarManager : IDisposable
                 _embeds.Remove(key);
             }
 
-            var embedder = new TaskbarEmbedder(dataSource, options, resolvedStyle, key, this);
+            var embedder = new TaskbarEmbedder(dataSource, resolvedOptions, resolvedStyle, key, this);
             _embeds[key] = embedder;
             return embedder;
         }
