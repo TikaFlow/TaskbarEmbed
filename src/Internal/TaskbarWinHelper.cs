@@ -225,11 +225,4 @@ internal class TaskbarWinHelper
 
     public static void ActivateWindow(IntPtr handle) => SetForegroundWindow(handle);
     public static bool IsWindow(IntPtr hWnd) => NativeMethods.IsWindow(hWnd);
-    public static void ApplyChildWindowStyle(IntPtr hWnd)
-    {
-        int style = GetWindowLong(hWnd, GWL_STYLE);
-        style &= (int)~0x80000000;
-        style |= WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS;
-        SetWindowLong(hWnd, GWL_STYLE, style);
-    }
 }
