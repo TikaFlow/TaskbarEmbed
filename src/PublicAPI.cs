@@ -94,20 +94,31 @@ public class TaskbarEmbedOptions
     public bool CompactMode { get; set; } = false;
 }
 
-/// <summary>悬停状态事件参数</summary>
+/// <summary>悬停事件类型</summary>
+public enum HoverType
+{
+    /// <summary>鼠标进入（进入后 100ms 延迟触发，每次进入仅一次）</summary>
+    MoveIn,
+    /// <summary>悬停中移动（每 100ms 刷新鼠标坐标）</summary>
+    MoveTo,
+    /// <summary>鼠标离开</summary>
+    MoveOut,
+}
+
+/// <summary>悬停事件参数</summary>
 public class HoverChangedEventArgs : EventArgs
 {
-    /// <summary>是否处于悬停状态</summary>
-    public bool IsHovering { get; }
-    /// <summary>当前鼠标屏幕坐标（悬停中每 100ms 更新）</summary>
+    /// <summary>悬停事件类型（MoveIn/MoveTo/MoveOut）</summary>
+    public HoverType Type { get; }
+    /// <summary>当前鼠标屏幕坐标</summary>
     public Point CursorPosition { get; }
 
-    /// <summary>悬停状态事件参数</summary>
-    /// <param name="isHovering">是否处于悬停状态</param>
-    /// <param name="cursorPosition">当前鼠标屏幕坐标（悬停中每 100ms 更新）</param>
-    public HoverChangedEventArgs(bool isHovering, Point cursorPosition)
+    /// <summary>悬停事件参数</summary>
+    /// <param name="type">悬停事件类型</param>
+    /// <param name="cursorPosition">当前鼠标屏幕坐标</param>
+    public HoverChangedEventArgs(HoverType type, Point cursorPosition)
     {
-        IsHovering = isHovering;
+        Type = type;
         CursorPosition = cursorPosition;
     }
 }

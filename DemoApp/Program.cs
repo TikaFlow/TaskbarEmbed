@@ -263,15 +263,19 @@ internal static class Program
     private static void OnHoverChanged(object? sender, HoverChangedEventArgs e)
     {
         if (!_hoverEnabled) return;
-        if (e.IsHovering)
+        switch (e.Type)
         {
-            if (_hoverForm == null || _hoverForm.IsDisposed)
+            case HoverType.MoveIn:
                 ShowHoverWindow(e.CursorPosition);
-            else
-                MoveHoverWindow(e.CursorPosition);
+                break;
+            case HoverType.MoveTo:
+                if (_hoverForm != null && !_hoverForm.IsDisposed)
+                    MoveHoverWindow(e.CursorPosition);
+                break;
+            case HoverType.MoveOut:
+                CloseHoverWindow();
+                break;
         }
-        else
-            CloseHoverWindow();
     }
 
     private static void ShowHoverWindow(Point cursorPos)

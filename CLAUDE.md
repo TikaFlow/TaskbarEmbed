@@ -101,7 +101,7 @@ mgr.DisposeAll();           // 释放全部
 |------|------|---------|
 | `DoubleClicked` | `EventHandler` | 左键双击 |
 | `RightClicked` | `EventHandler` | 右键按下 |
-| `HoverChanged` | `EventHandler<HoverChangedEventArgs>` | 进入(100ms延迟后)/离开/悬停中坐标每 100ms 刷新 |
+| `HoverChanged` | `EventHandler<HoverChangedEventArgs>` | MoveIn(进入即发)/MoveTo(悬停中每100ms)/MoveOut(离开) |
 
 ### 数据模型（src/PublicAPI.cs）
 
@@ -112,6 +112,8 @@ mgr.DisposeAll();           // 释放全部
 - **`TaskbarEmbedOptions`** — 行为配置（无样式继承）：DisplayMode / RefreshRate / ClickThrough / AlignLeft / LargeMode / CompactMode
 - `RefreshRate` 枚举 — Fast(500ms) / Medium(1000ms) / Slow(2000ms)
 - `TaskbarDisplayMode` 枚举 — SingleLine / DualLine
+- `HoverType` 枚举 — MoveIn(进入) / MoveTo(移动) / MoveOut(离开)
+- `HoverChangedEventArgs` — Type(HoverType) / CursorPosition(Point)
 
 ## 内部架构
 

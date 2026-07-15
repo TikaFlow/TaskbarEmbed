@@ -37,7 +37,7 @@ var embed = mgr.Create(null, () => new List<TaskbarItem>
 // 订阅鼠标事件
 embed.DoubleClicked += (_, _) => Process.Start("taskmgr");
 embed.RightClicked += (_, _) => ShowMyMenu();
-embed.HoverChanged += (_, e) => { if (e.IsHovering) ShowTip(e.CursorPosition); else HideTip(); };
+embed.HoverChanged += (_, e) => { if (e.Type == HoverType.MoveIn) ShowTip(e.CursorPosition); else if (e.Type == HoverType.MoveOut) HideTip(); };
 
 Application.Run();
 ```
@@ -109,7 +109,7 @@ var mgr = TaskbarManager.GetOrCreate();
 |------|------|---------|
 | `DoubleClicked` | `EventHandler` | 左键双击 |
 | `RightClicked` | `EventHandler` | 右键按下（WM_RBUTTONUP 触发） |
-| `HoverChanged` | `EventHandler<HoverChangedEventArgs>` | 进入(100ms延迟后)/离开/悬停中坐标每 100ms 刷新 |
+| `HoverChanged` | `EventHandler<HoverChangedEventArgs>` | MoveIn(进入即发)/MoveTo(悬停中每100ms)/MoveOut(离开) |
 
 所有事件均为原始回调，调用方在回调中自行决定 UI 行为。参考 DempApp 使用示例。
 

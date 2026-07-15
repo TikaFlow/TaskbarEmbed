@@ -1,29 +1,25 @@
 namespace TaskbarEmbed.Internal;
 
 /// <summary>
-/// 任务栏悬停检测——坐标轮询检测鼠标进入/离开，延迟回调通知外部
+/// 任务栏悬停检测——坐标轮询检测鼠标进入/离开，即时回调通知外部
 /// 内嵌分层窗口的 MouseEnter/MouseLeave 不可靠，始终使用轮询
+/// 事件序列：检测到进入即发 MoveIn，之后每 100ms 发 MoveTo，离开发 MoveOut
 /// </summary>
 internal class TaskbarTooltipHelper : IDisposable
 {
-    private const int HOVER_DELAY_MS = 100;
     private const int POLLING_INTERVAL_MS = 100;
 
     private readonly Form _targetForm;
-    private readonly Action<bool, Point>? _hoverCallback;
+    private readonly Action<HoverType, Point>? _hoverCallback;
     private readonly System.Windows.Forms.Timer _pollingTimer = new();
-    private readonly System.Windows.Forms.Timer _hoverTimer = new();
 
     private bool _isHovering;
     private bool _lastContainsMouse;
 
-    public TaskbarTooltipHelper(Form targetForm, Action<bool, Point>? hoverCallback)
+    public TaskbarTooltipHelper(Form targetForm, Action<HoverType, Point>? hoverCallback)
     {
         _targetForm = targetForm;
         _hoverCallback = hoverCallback;
-
-        _hoverTimer.Interval = HOVER_DELAY_MS;
-        _hoverTimer.Tick += OnHoverTimerTick;
 
         _pollingTimer.Interval = POLLING_INTERVAL_MS;
         _pollingTimer.Tick += OnPoll;
@@ -40,38 +36,27 @@ internal class TaskbarTooltipHelper : IDisposable
 
         if (containsMouse && !_lastContainsMouse)
         {
-            // 进入
+            // 进入：立即发 MoveIn
             _isHovering = true;
             _lastContainsMouse = true;
-            _hoverTimer.Stop();
-            _hoverTimer.Start();
+            _hoverCallback?.Invoke(HoverType.MoveIn, pos);
         }
         else if (!containsMouse && _lastContainsMouse)
         {
-            // 离开
+            // 离开：发 MoveOut
             _isHovering = false;
             _lastContainsMouse = false;
-            _hoverTimer.Stop();
-            _hoverCallback?.Invoke(false, pos);
+            _hoverCallback?.Invoke(HoverType.MoveOut, pos);
         }
         else if (_isHovering)
         {
-            // 悬停中持续刷新位置
-            _hoverCallback?.Invoke(true, pos);
+            // 悬停中：每 100ms 发 MoveTo 刷新坐标
+            _hoverCallback?.Invoke(HoverType.MoveTo, pos);
         }
-    }
-
-    private void OnHoverTimerTick(object? sender, EventArgs e)
-    {
-        _hoverTimer.Stop();
-        if (_isHovering)
-            _hoverCallback?.Invoke(true, Cursor.Position);
     }
 
     public void Dispose()
     {
-        _hoverTimer.Stop();
-        _hoverTimer.Dispose();
         _pollingTimer.Stop();
         _pollingTimer.Dispose();
     }

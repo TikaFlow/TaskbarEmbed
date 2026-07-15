@@ -91,8 +91,8 @@ internal class TaskbarForm : Form
         _timer.Tick += (_, __) => Render();
         _timer.Start();
 
-        _tooltipHelper = new TaskbarTooltipHelper(this, (hovering, pos) =>
-            HoverChanged?.Invoke(this, new HoverChangedEventArgs(hovering, pos)));
+        _tooltipHelper = new TaskbarTooltipHelper(this, (type, pos) =>
+            HoverChanged?.Invoke(this, new HoverChangedEventArgs(type, pos)));
 
         // 初始化字体 + 颜色
         ReloadRenderer();
