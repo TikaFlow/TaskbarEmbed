@@ -1,5 +1,3 @@
-using System.Drawing.Text;
-
 namespace TaskbarEmbed.Internal;
 
 /// <summary>
@@ -53,10 +51,6 @@ internal sealed class TaskbarRenderer : IDisposable
     {
         if (_cachedFont == null)
             ReloadFont(9, false);
-
-        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.HighQuality;
-        g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
-        g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
 
         Color themeLabel = isLightTheme ? LABEL_LIGHT : LABEL_DARK;
 
