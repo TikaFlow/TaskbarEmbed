@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using TaskbarEmbed;
 
 namespace DemoApp;
@@ -47,6 +48,27 @@ internal static class Program
         _running = false;
         if (_embed != null) _embed.Dispose();
     }
+
+    // ─── 原生右键菜单（TrackPopupMenu）───
+
+    [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern IntPtr CreatePopupMenu();
+
+    [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern bool AppendMenu(IntPtr hMenu, int uFlags, uint uIDNewItem, string? lpNewItem);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern uint TrackPopupMenu(IntPtr hMenu, uint uFlags, int x, int y, int nReserved, IntPtr hWnd, IntPtr lprcm);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool DestroyMenu(IntPtr hMenu);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool SetForegroundWindow(IntPtr hWnd);
+
+    private const int MF_STRING = 0x00000000;
+    private const int MF_SEPARATOR = 0x00000800;
+    private const uint TPM_RETURNCMD = 0x0100;
 
     // ═══════════════════════ 按键循环 ═══════════════════════
 
@@ -201,60 +223,24 @@ internal static class Program
         if (_menuShowing) return;
         _menuShowing = true;
 
-        // font 先于 menu 声明，确保 menu Dispose 后才释放 font（控件渲染依赖 font）
-        using var font = new Font("Microsoft YaHei UI", 9f);
+        // 原生 Win32 上下文菜单 — 完全的系统样式，无激活/任务栏条目/失焦问题
+        var hMenu = CreatePopupMenu();
+        AppendMenu(hMenu, MF_STRING, 1, "任务管理器");
+        AppendMenu(hMenu, MF_SEPARATOR, 0, null);
+        AppendMenu(hMenu, MF_STRING, 2, "退出");
 
-        // 使用 Form.ShowDialog 替代 ContextMenuStrip，确保独立的模态消息循环
-        // 计算位置：默认在鼠标下方，超出屏幕底部则往上弹
-        var cursorPos = Cursor.Position;
-        int menuY = cursorPos.Y;
-        var wa = Screen.FromPoint(cursorPos).WorkingArea;
-        if (menuY + 80 > wa.Bottom)
-            menuY = cursorPos.Y - 80;
+        var hWnd = _embed.WindowHandle;
+        var pos = Cursor.Position;
+        _ = SetForegroundWindow(hWnd);
+        uint cmd = TrackPopupMenu(hMenu, TPM_RETURNCMD, pos.X, pos.Y, 0, hWnd, IntPtr.Zero);
+        DestroyMenu(hMenu);
 
-        using var menu = new Form
+        switch (cmd)
         {
-            FormBorderStyle = FormBorderStyle.None,
-            StartPosition = FormStartPosition.Manual,
-            Location = new Point(cursorPos.X, menuY),
-            Size = new Size(160, 80),
-            TopMost = true,
-            ShowInTaskbar = false,
-            BackColor = Color.FromArgb(43, 45, 49),
-        };
-        bool ready = false;
-        menu.Shown += (_, _) => ready = true;
-        menu.Deactivate += (_, _) => { if (ready) menu.Close(); };
+            case 1: Process.Start("taskmgr"); break;
+            case 2: _embed?.Dispose(); break;
+        }
 
-        var btnTaskMgr = new Label
-        {
-            Text = "  任务管理器", ForeColor = Color.White, BackColor = Color.Transparent,
-            Font = font, Bounds = new Rectangle(0, 0, 160, 30), TextAlign = ContentAlignment.MiddleLeft,
-            Cursor = Cursors.Hand,
-        };
-        btnTaskMgr.Click += (_, _) => { menu.Close(); Process.Start("taskmgr"); };
-        btnTaskMgr.MouseEnter += (_, _) => btnTaskMgr.BackColor = Color.FromArgb(60, 60, 60);
-        btnTaskMgr.MouseLeave += (_, _) => btnTaskMgr.BackColor = Color.Transparent;
-
-        var sep = new Label
-        {
-            Bounds = new Rectangle(10, 32, 140, 1), BackColor = Color.FromArgb(80, 80, 80),
-        };
-
-        var btnExit = new Label
-        {
-            Text = "  退出", ForeColor = Color.White, BackColor = Color.Transparent,
-            Font = font, Bounds = new Rectangle(0, 38, 160, 30), TextAlign = ContentAlignment.MiddleLeft,
-            Cursor = Cursors.Hand,
-        };
-        btnExit.Click += (_, _) => { menu.Close(); if (_embed != null) _embed.Dispose(); };
-        btnExit.MouseEnter += (_, _) => btnExit.BackColor = Color.FromArgb(60, 60, 60);
-        btnExit.MouseLeave += (_, _) => btnExit.BackColor = Color.Transparent;
-
-        menu.Controls.Add(btnTaskMgr);
-        menu.Controls.Add(sep);
-        menu.Controls.Add(btnExit);
-        menu.ShowDialog();
         _menuShowing = false;
     }
 
