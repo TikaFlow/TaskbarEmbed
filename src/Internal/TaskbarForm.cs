@@ -138,7 +138,6 @@ internal class TaskbarForm : Form
     {
         ReloadRenderer();
         Render();
-        Invalidate();
     }
 
     protected override void Dispose(bool disposing)
