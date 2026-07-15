@@ -42,7 +42,7 @@ internal class TaskbarWinHelper
 
     public void AttachToTaskbar(IntPtr taskbarHandle) => _strategy.Attach(taskbarHandle);
 
-    public void SetPosition(IntPtr taskbarHandle, int left, int top, int w, int h, int manualOffset = 0, bool alignLeft = true)
+    public void SetPosition(IntPtr taskbarHandle, int left, int top, int w, int h, bool alignLeft = true)
     {
         IntPtr currentParent = GetParent(_form.Handle);
         IntPtr expectedParent = _strategy.GetExpectedParent(taskbarHandle);
@@ -50,7 +50,7 @@ internal class TaskbarWinHelper
         if (currentParent != expectedParent)
             AttachToTaskbar(taskbarHandle);
 
-        _strategy.SetPosition(taskbarHandle, left, top, w, h, manualOffset, alignLeft);
+        _strategy.SetPosition(taskbarHandle, left, top, w, h, alignLeft);
     }
 
     public void RestoreTaskbar() => _strategy.Restore();

@@ -21,7 +21,7 @@ internal class TaskbarStrategyWin11 : ITaskbarStrategy
         ApplyChildWindowStyle(_form.Handle);
     }
 
-    public void SetPosition(IntPtr taskbarHandle, int left, int top, int w, int h, int manualOffset, bool alignLeft)
+    public void SetPosition(IntPtr taskbarHandle, int left, int top, int w, int h, bool alignLeft)
     {
         IntPtr currentParent = GetParent(_form.Handle);
         bool isAttached = currentParent == taskbarHandle;

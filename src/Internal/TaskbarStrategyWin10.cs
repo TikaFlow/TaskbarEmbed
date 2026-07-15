@@ -40,11 +40,11 @@ internal class TaskbarStrategyWin10 : ITaskbarStrategy
         return IsReady ? _hReBar : taskbarHandle;
     }
 
-    public void SetPosition(IntPtr taskbarHandle, int left, int top, int w, int h, int manualOffset, bool alignLeft)
+    public void SetPosition(IntPtr taskbarHandle, int left, int top, int w, int h, bool alignLeft)
     {
         if (!IsReady) InitializeHandles(taskbarHandle);
 
-        if (TryAdjustLayout(w, h, manualOffset, alignLeft, out int win10X, out int win10Y))
+        if (TryAdjustLayout(w, h, alignLeft, out int win10X, out int win10Y))
         {
             SetWindowPos(_form.Handle, IntPtr.Zero, win10X, win10Y, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
         }
@@ -74,7 +74,7 @@ internal class TaskbarStrategyWin10 : ITaskbarStrategy
         }
     }
 
-    private bool TryAdjustLayout(int w, int h, int manualOffset, bool alignLeft, out int x, out int y)
+    private bool TryAdjustLayout(int w, int h, bool alignLeft, out int x, out int y)
     {
         x = 0; y = 0;
         if (!IsReady) return false;
@@ -95,12 +95,12 @@ internal class TaskbarStrategyWin10 : ITaskbarStrategy
         }
 
         if (isVertical)
-            return AdjustVerticalLayout(rcMin, rcBar, w, h, manualOffset, alignLeft, out x, out y);
+            return AdjustVerticalLayout(rcMin, rcBar, w, h, alignLeft, out x, out y);
         else
-            return AdjustHorizontalLayout(rcMin, rcBar, w, h, manualOffset, alignLeft, out x, out y);
+            return AdjustHorizontalLayout(rcMin, rcBar, w, h, alignLeft, out x, out y);
     }
 
-    private bool AdjustVerticalLayout(Rectangle rcMin, Rectangle rcBar, int w, int h, int manualOffset, bool alignLeft, out int x, out int y)
+    private bool AdjustVerticalLayout(Rectangle rcMin, Rectangle rcBar, int w, int h, bool alignLeft, out int x, out int y)
     {
         int currentRelTop = rcMin.Top - rcBar.Top;
         int originalRelTop = currentRelTop;
@@ -115,7 +115,7 @@ internal class TaskbarStrategyWin10 : ITaskbarStrategy
         }
 
         int effectiveHeight = h;
-        int totalUsedHeight = h + manualOffset;
+        int totalUsedHeight = h;
         bool needAdjust = !isSqueezed || totalUsedHeight != _lastUsedHeight || alignLeft != _lastAlignLeft;
 
         int targetHeight = originalHeight;
@@ -123,13 +123,13 @@ internal class TaskbarStrategyWin10 : ITaskbarStrategy
 
         if (alignLeft)
         {
-            targetRelTop += effectiveHeight + manualOffset;
-            targetHeight = originalHeight - effectiveHeight - manualOffset;
-            y = originalRelTop + manualOffset;
+            targetRelTop += effectiveHeight;
+            targetHeight = originalHeight - effectiveHeight;
+            y = originalRelTop;
         }
         else
         {
-            y = rcBar.Height - h - manualOffset;
+            y = rcBar.Height - h;
             targetHeight = y - originalRelTop;
         }
 
@@ -152,7 +152,7 @@ internal class TaskbarStrategyWin10 : ITaskbarStrategy
         return true;
     }
 
-    private bool AdjustHorizontalLayout(Rectangle rcMin, Rectangle rcBar, int w, int h, int manualOffset, bool alignLeft, out int x, out int y)
+    private bool AdjustHorizontalLayout(Rectangle rcMin, Rectangle rcBar, int w, int h, bool alignLeft, out int x, out int y)
     {
         int currentRelLeft = rcMin.Left - rcBar.Left;
         int originalRelLeft = currentRelLeft;
@@ -167,7 +167,7 @@ internal class TaskbarStrategyWin10 : ITaskbarStrategy
         }
 
         int effectiveWidth = w;
-        int totalUsedWidth = w + manualOffset;
+        int totalUsedWidth = w;
         bool needAdjust = !isSqueezed || totalUsedWidth != _lastUsedWidth || alignLeft != _lastAlignLeft;
 
         int targetWidth = originalWidth;
@@ -175,13 +175,13 @@ internal class TaskbarStrategyWin10 : ITaskbarStrategy
 
         if (alignLeft)
         {
-            targetRelLeft += effectiveWidth + manualOffset;
-            targetWidth = originalWidth - effectiveWidth - manualOffset;
-            x = originalRelLeft + manualOffset;
+            targetRelLeft += effectiveWidth;
+            targetWidth = originalWidth - effectiveWidth;
+            x = originalRelLeft;
         }
         else
         {
-            x = rcBar.Width - w - manualOffset;
+            x = rcBar.Width - w;
             targetWidth = x - originalRelLeft;
         }
 

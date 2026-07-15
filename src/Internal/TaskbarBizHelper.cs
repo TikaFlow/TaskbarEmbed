@@ -99,7 +99,7 @@ internal class TaskbarBizHelper
             if (_winHelper.UsesInternalLayout)
             {
                 _winHelper.SetPosition(_hTaskbar, 0, 0, _taskbarRect.Width, _form.Height,
-                    0, alignLeft && CanAlignLeft);
+                    alignLeft && CanAlignLeft);
                 return;
             }
 
@@ -142,7 +142,7 @@ internal class TaskbarBizHelper
             if (_winHelper.UsesInternalLayout)
             {
                 _winHelper.SetPosition(_hTaskbar, 0, 0, panelWidth, _taskbarHeight,
-                    0, alignLeft && CanAlignLeft);
+                    alignLeft && CanAlignLeft);
                 return;
             }
 

@@ -12,7 +12,7 @@ internal interface ITaskbarStrategy
     void Attach(IntPtr taskbarHandle);
 
     /// <summary>设置位置和大小</summary>
-    void SetPosition(IntPtr taskbarHandle, int left, int top, int w, int h, int manualOffset, bool alignLeft);
+    void SetPosition(IntPtr taskbarHandle, int left, int top, int w, int h, bool alignLeft);
 
     /// <summary>恢复任务栏原始布局（如果做过修改）</summary>
     void Restore();
