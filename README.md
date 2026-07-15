@@ -44,6 +44,7 @@ Application.Run();
 
 ## 功能特性
 
+- **多显示器支持**：通过 `Screen.DeviceName` 精准匹配显示器，副显示器自动查找 `Shell_SecondaryTrayWnd`，每个 target 独立管理
 - **嵌入任务栏**：将窗口挂载到 `Shell_TrayWnd`（Win11）/ `ReBarWindow32`（Win10），支持多显示器副任务栏
 - **跨进程互斥（Win10）**：挤占式嵌入只允许一个进程，通过命名 Mutex 互斥；Win11 多进程可共存
 - **自动恢复**：检测 Explorer 重启，自动重新挂载
@@ -185,6 +186,3 @@ item.ValueColor → embed.ValueColor → embed.LabelColor → 主题黑/白
 
 样式采用三层继承：`Manager.SetDefaultStyle → Create(style?) 覆盖 → Item 属性覆盖`，null 值表示继承上一层。行为配置（`TaskbarEmbedOptions`）各层独立，无继承。
 
-## License
-
-MIT（继承自 LiteMonitor）
