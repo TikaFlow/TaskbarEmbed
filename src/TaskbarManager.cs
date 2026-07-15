@@ -184,7 +184,6 @@ public class TaskbarManager : IDisposable
     public void Dispose()
     {
         if (_disposed) return;
-        _disposed = true;
 
         lock (_staticLock)
         {
@@ -192,9 +191,12 @@ public class TaskbarManager : IDisposable
                 _instance = null;
         }
 
+        // 先 DisposeAll 再设 _disposed，避免 DisposeAll 被 _disposed 拦截后空转
         DisposeAll();
         _instanceMutex?.ReleaseMutex();
         _instanceMutex?.Dispose();
+
+        _disposed = true;
     }
 
     // ────────────── 内部 ──────────────
