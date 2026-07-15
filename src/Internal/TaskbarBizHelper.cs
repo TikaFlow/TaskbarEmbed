@@ -156,6 +156,7 @@ internal class TaskbarBizHelper
             }
         }
 
-        _winHelper.SetPosition(_hTaskbar, leftScreen, topScreen, panelWidth, _taskbarHeight);
+        _winHelper.SetPosition(_hTaskbar, leftScreen, topScreen, panelWidth, _taskbarHeight,
+            alignLeft && CanAlignLeft);
     }
 }
