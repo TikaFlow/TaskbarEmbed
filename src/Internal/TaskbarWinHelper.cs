@@ -11,6 +11,16 @@ internal class TaskbarWinHelper
     private static readonly bool _isWin11 =
         Environment.OSVersion.Version.Major == 10 && Environment.OSVersion.Version.Build >= 22000;
 
+    // ─── 静态缓存（5s 过期，适应运行时变化） ───
+    private static bool? _cachedIsLight;
+    private static DateTime _lastLightFetch;
+    private static bool? _cachedCenterAligned;
+    private static DateTime _lastCenterFetch;
+    private static int _cachedDpi = 96;
+    private static DateTime _lastDpiFetch;
+    private static int _cachedWidgetsWidth;
+    private static DateTime _lastWidgetsFetch;
+
     private readonly Form _form;
     private readonly ITaskbarStrategy _strategy;
     private Rectangle _lastWindowRect;
@@ -69,15 +79,18 @@ internal class TaskbarWinHelper
 
     public bool IsSystemLightTheme()
     {
+        if (_lastLightFetch != default && (DateTime.Now - _lastLightFetch).TotalSeconds < 5)
+            return _cachedIsLight ?? false;
+
         try
         {
             using var key = Registry.CurrentUser.OpenSubKey(
                 @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
-            if (key != null && key.GetValue("SystemUsesLightTheme") is int i)
-                return i == 1;
+            _cachedIsLight = key?.GetValue("SystemUsesLightTheme") is int i && i == 1;
         }
-        catch { }
-        return false;
+        catch { _cachedIsLight = false; }
+        _lastLightFetch = DateTime.Now;
+        return _cachedIsLight.Value;
     }
 
     // ========== 句柄查找 ==========
@@ -182,45 +195,58 @@ internal class TaskbarWinHelper
 
     public static bool IsCenterAligned()
     {
+        if (_lastCenterFetch != default && (DateTime.Now - _lastCenterFetch).TotalSeconds < 5)
+            return _cachedCenterAligned ?? false;
+
         if (Environment.OSVersion.Version.Major < 10 || Environment.OSVersion.Version.Build < 22000)
-            return false;
-        try
+            _cachedCenterAligned = false;
+        else try
         {
             using var key = Registry.CurrentUser.OpenSubKey(
                 @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced");
-            return (int)(key?.GetValue("TaskbarAl", 1) ?? 1) == 1;
+            _cachedCenterAligned = (int)(key?.GetValue("TaskbarAl", 1) ?? 1) == 1;
         }
-        catch { return false; }
+        catch { _cachedCenterAligned = false; }
+        _lastCenterFetch = DateTime.Now;
+        return _cachedCenterAligned.Value;
     }
 
     public static int GetTaskbarDpi()
     {
+        if (_lastDpiFetch != default && (DateTime.Now - _lastDpiFetch).TotalSeconds < 5)
+            return _cachedDpi;
+
         IntPtr taskbar = FindWindow("Shell_TrayWnd", null);
         if (taskbar != IntPtr.Zero)
         {
-            try { return (int)GetDpiForWindow(taskbar); } catch { }
+            try { _cachedDpi = (int)GetDpiForWindow(taskbar); } catch { _cachedDpi = 96; }
         }
-        return 96;
+        _lastDpiFetch = DateTime.Now;
+        return _cachedDpi;
     }
 
     public static int GetWidgetsWidth()
     {
-        int dpi = GetTaskbarDpi();
+        if (_lastWidgetsFetch != default && (DateTime.Now - _lastWidgetsFetch).TotalSeconds < 5)
+            return _cachedWidgetsWidth;
+
+        _cachedWidgetsWidth = 0;
         if (_isWin11)
         {
             string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             string pkg = Path.Combine(local, "Packages");
             bool hasWidgetPkg = false;
             try { hasWidgetPkg = Directory.GetDirectories(pkg, "MicrosoftWindows.Client.WebExperience*").Any(); } catch { }
-            if (!hasWidgetPkg) return 0;
-
-            using var key = Registry.CurrentUser.OpenSubKey(
-                @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced");
-            if (key == null) return 0;
-            if (key.GetValue("TaskbarDa") is int i && i != 0)
-                return 150 * dpi / 96;
+            if (hasWidgetPkg)
+            {
+                using var key = Registry.CurrentUser.OpenSubKey(
+                    @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced");
+                if (key?.GetValue("TaskbarDa") is int i && i != 0)
+                    _cachedWidgetsWidth = 150 * GetTaskbarDpi() / 96;
+            }
         }
-        return 0;
+        _lastWidgetsFetch = DateTime.Now;
+        return _cachedWidgetsWidth;
     }
 
     public static void ActivateWindow(IntPtr handle) => SetForegroundWindow(handle);
