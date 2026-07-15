@@ -127,7 +127,7 @@ internal class TaskbarBizHelper
         int sysRightAvoid = sysCentered ? 0 : rawWidgetWidth;
         int rightModeTotalOffset = sysRightAvoid;
 
-        int timeWidth = _winHelper.IsWin11 ? 90 : 0;
+        int timeWidth = _winHelper.IsWin11 && isPrimary ? 90 : 0;
 
         topScreen = _taskbarRect.Top;
 
