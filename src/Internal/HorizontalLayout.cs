@@ -248,7 +248,7 @@ internal class HorizontalLayout
             panelWidth = maxWidth;
         }
 
-        // 布局：上半部分
+        // 布局：上半部分（Y=vOff，高度=rowH - vOff）
         int x = 0;
         for (int i = 0; i < bestSplit; i++)
         {
@@ -262,7 +262,7 @@ internal class HorizontalLayout
             x += w[i] + gap;
         }
 
-        // 布局：下半部分
+        // 布局：下半部分（Y=rowH+S(2)，高度=rowH-S(2)；实测 S(2) 与上行 vOff 配合视觉均匀，baseline 补偿所致）
         x = 0;
         for (int i = bestSplit; i < n; i++)
         {
@@ -347,7 +347,7 @@ internal class HorizontalLayout
             x += colWidths[col] + gap;
         }
 
-        // 下行：奇数位 (1, 3, 5...)
+        // 下行：奇数位（Y=rowH+S(2)，高度=rowH-S(2)；与上行 vOff 配合视觉均匀，baseline 补偿所致）
         x = 0;
         for (int col = 0; col < colCount; col++)
         {
