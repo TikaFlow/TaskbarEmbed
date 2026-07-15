@@ -9,6 +9,21 @@ internal class HorizontalLayout
     // 内容区左右内边距（确保文字不紧贴系统组件）
     private const int HorzPadding = 8;
 
+    // DPI 比例缓存（5s 刷新，适应运行时 DPI 变化）
+    private static float _cachedDpiScale;
+    private static DateTime _lastDpiFetch = DateTime.MinValue;
+
+    private static float GetSystemDpiScale()
+    {
+        if (_lastDpiFetch != DateTime.MinValue && (DateTime.Now - _lastDpiFetch).TotalSeconds < 5)
+            return _cachedDpiScale;
+
+        using var g = Graphics.FromHwnd(IntPtr.Zero);
+        _cachedDpiScale = g.DpiX / 96f;
+        _lastDpiFetch = DateTime.Now;
+        return _cachedDpiScale;
+    }
+
     private readonly TaskbarFontConfig _fontConfig;
     private readonly int _defaultGap;
     private readonly bool _isLarge;
@@ -19,8 +34,7 @@ internal class HorizontalLayout
         _fontConfig = fontConfig;
         _defaultGap = fontConfig.InnerSpacing;
         _isLarge = fontConfig.Size >= 10 && fontConfig.Bold;
-        using var g = Graphics.FromHwnd(IntPtr.Zero);
-        _dpiScale = g.DpiX / 96f;
+        _dpiScale = GetSystemDpiScale();
     }
 
     public int S(int val) => Math.Max(1, (int)(val * _dpiScale));
