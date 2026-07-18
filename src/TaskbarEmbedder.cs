@@ -138,6 +138,18 @@ public class TaskbarEmbedder
         }
     }
 
+    /// <summary>刷新频率（支持 Manual ↔ 自动模式间动态切换）</summary>
+    public RefreshRate RefreshRate
+    {
+        get => _options.RefreshRate;
+        set
+        {
+            if (_options.RefreshRate == value) return;
+            if (IsEmbedded) _form.ApplyRefreshRate(value);
+            else _options.RefreshRate = value;
+        }
+    }
+
     // ────────────── 样式属性（读写，反映到下次渲染） ──────────────
 
     /// <summary>标签文字色 — "auto"=跟随主题、色名 或 #hex；null 转为 "auto"（embed 层不保留 null）</summary>

@@ -89,9 +89,12 @@ internal class TaskbarForm : Form
         _bizHelper.AttachToTaskbar();
         _winHelper.ApplyLayeredStyle(_bizHelper.TransparentKey, _options.ClickThrough);
 
-        _timer.Interval = (int)_options.RefreshRate;
-        _timer.Tick += (_, __) => Render();
-        _timer.Start();
+        if (_options.RefreshRate != RefreshRate.Manual)
+        {
+            _timer.Interval = (int)_options.RefreshRate;
+            _timer.Tick += (_, __) => Render();
+            _timer.Start();
+        }
 
         _tooltipHelper = new TaskbarTooltipHelper(this, (type, pos) =>
             HoverChanged?.Invoke(this, new HoverChangedEventArgs(type, pos)));
@@ -138,6 +141,23 @@ internal class TaskbarForm : Form
     {
         ReloadRenderer();
         Render();
+    }
+
+    /// <summary>动态切换刷新频率（支持 Manual ↔ 自动模式间切换）</summary>
+    public void ApplyRefreshRate(RefreshRate rate)
+    {
+        _options.RefreshRate = rate;
+
+        if (rate == RefreshRate.Manual)
+        {
+            _timer.Stop();
+        }
+        else
+        {
+            _timer.Stop();
+            _timer.Interval = (int)rate;
+            _timer.Start();
+        }
     }
 
     protected override void Dispose(bool disposing)
@@ -197,12 +217,15 @@ internal class TaskbarForm : Form
                 _lastFindHandleTime = DateTime.Now;
             }
 
-            // ── 每轮刷新按 TickCount64 驱动的 renderCount 检测主题 ──
-            long renderCount = Environment.TickCount64 / (int)_options.RefreshRate;
-            if (renderCount != _lastRenderCount)
+            // ── 每轮刷新按 TickCount64 驱动的 renderCount 检测主题（Manual 模式跳过）──
+            if (_options.RefreshRate != RefreshRate.Manual)
             {
-                _lastRenderCount = renderCount;
-                _bizHelper.CheckTheme();
+                long renderCount = Environment.TickCount64 / (int)_options.RefreshRate;
+                if (renderCount != _lastRenderCount)
+                {
+                    _lastRenderCount = renderCount;
+                    _bizHelper.CheckTheme();
+                }
             }
 
             // ── 获取内容 ──

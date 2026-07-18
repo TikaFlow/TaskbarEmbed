@@ -90,7 +90,7 @@ mgr.DisposeAll();           // 释放全部
 | 类型 | 项目 |
 |------|------|
 | 属性（只读） | `Target` / `IsEmbedded` / `WindowHandle` |
-| 属性（配置读写） | `AlignLeft` / `ClickThrough` / `DisplayMode` / `LargeMode` / `CompactMode` / `AutoRefresh` |
+| 属性（配置读写） | `AlignLeft` / `ClickThrough` / `DisplayMode` / `LargeMode` / `CompactMode` / `AutoRefresh` / `RefreshRate` |
 | 属性（样式读写） | `LabelColor` / `ValueColor` / `ItemSpacing` / `InnerSpacing` |
 | 方法 | `Show()` / `Hide()` / `ReRender()` / `Dispose()` |
 | 事件 | `RightClicked` / `DoubleClicked` / `HoverChanged` |
@@ -110,7 +110,7 @@ mgr.DisposeAll();           // 释放全部
 - **`TaskbarItem`** — 数据项：Label / Value / **LabelColor** / **ValueColor** / ShowLabel / **InnerSpacing**
 - **`TaskbarStyle`** — 视觉样式三层继承：LabelColor（标签文字色）/ ValueColor（数值文字色）/ ItemSpacing（项间距）/ InnerSpacing（标签-值间距）
 - **`TaskbarEmbedOptions`** — 行为配置（无样式继承）：DisplayMode / RefreshRate / ClickThrough / AlignLeft / LargeMode / CompactMode
-- `RefreshRate` 枚举 — Fast(500ms) / Medium(1000ms) / Slow(2000ms)
+- `RefreshRate` 枚举 — UltraFast(200ms) / Fast(500ms) / Balanced(1000ms) / Slow(2000ms) / UltraSlow(5000ms) / Manual(不自动刷新)
 - `TaskbarDisplayMode` 枚举 — SingleLine / DualLine
 - `HoverType` 枚举 — MoveIn(进入) / MoveTo(移动) / MoveOut(离开)
 - `HoverChangedEventArgs` — Type(HoverType) / CursorPosition(Point)

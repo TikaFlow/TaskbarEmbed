@@ -60,15 +60,26 @@ public class TaskbarStyle
     public int? InnerSpacing { get; set; }
 }
 
-/// <summary>刷新速率（Fast=500ms / Medium=1000ms / Slow=2000ms）</summary>
+/// <summary>刷新速率（UltraFast=200ms / Fast=500ms / Balanced=1000ms / Slow=2000ms / UltraSlow=5000ms / Manual=no auto refresh）</summary>
 public enum RefreshRate
 {
+    /// <summary>极快（200ms）</summary>
+    UltraFast = 200,
+
     /// <summary>快（500ms）</summary>
     Fast = 500,
-    /// <summary>中（1000ms）</summary>
-    Medium = 1000,
+
+    /// <summary>平衡（1000ms）</summary>
+    Balanced = 1000,
+
     /// <summary>慢（2000ms）</summary>
     Slow = 2000,
+
+    /// <summary>极慢（5000ms）</summary>
+    UltraSlow = 5000,
+
+    /// <summary>手动——不自动刷新，仅在创建时和调用 ReRender() 时刷新</summary>
+    Manual = 0,
 }
 
 /// <summary>显示模式：单行（所有项排在一行） / 双行</summary>
@@ -88,8 +99,8 @@ public class TaskbarEmbedOptions
     /// <summary>显示模式（默认双行）</summary>
     public TaskbarDisplayMode DisplayMode { get; set; } = TaskbarDisplayMode.DualLine;
 
-    /// <summary>刷新速率（默认 Medium）</summary>
-    public RefreshRate RefreshRate { get; set; } = RefreshRate.Medium;
+    /// <summary>刷新速率（默认 Balanced）</summary>
+    public RefreshRate RefreshRate { get; set; } = RefreshRate.Balanced;
 
     /// <summary>是否启用鼠标穿透</summary>
     public bool ClickThrough { get; set; } = false;

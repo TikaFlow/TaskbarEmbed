@@ -100,7 +100,7 @@ var mgr = TaskbarManager.GetOrCreate();
 | 类型 | 项目 |
 |------|------|
 | 属性（只读） | `Target` / `IsEmbedded` / `WindowHandle` |
-| 属性（配置读写） | `AlignLeft` / `ClickThrough` / `DisplayMode` / `LargeMode` / `CompactMode` / `AutoRefresh` |
+| 属性（配置读写） | `AlignLeft` / `ClickThrough` / `DisplayMode` / `LargeMode` / `CompactMode` / `AutoRefresh` / `RefreshRate` |
 | 属性（样式读写） | `LabelColor` / `ValueColor` / `ItemSpacing` / `InnerSpacing` |
 | 方法 | `Show()` / `Hide()` / `ReRender()` / `Dispose()` |
 | 事件 | `RightClicked` / `DoubleClicked` / `HoverChanged` |
@@ -136,13 +136,13 @@ TaskbarItem {
     int? InnerSpacing,      // 标签-值间距 — null = 继承 embed.InnerSpacing
 }
 
-enum RefreshRate { Fast=500, Medium=1000, Slow=2000 }
+enum RefreshRate { UltraFast=200, Fast=500, Balanced=1000, Slow=2000, UltraSlow=5000, Manual=0 }
 enum TaskbarDisplayMode { SingleLine, DualLine }
 
 // 行为配置（无样式继承）
 TaskbarEmbedOptions {
     DisplayMode = DualLine,     // 显示模式
-    RefreshRate = Medium,       // 刷新速率
+    RefreshRate = Balanced,     // 刷新速率
     ClickThrough = false,       // 鼠标穿透
     AlignLeft = true,           // 靠左（Win10 自动 false）
     LargeMode = false,          // 大字模式（字号 10 + 加粗）
