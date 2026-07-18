@@ -184,6 +184,7 @@ public class TaskbarEmbedder
         {
             if (_itemSpacing == value) return;
             _itemSpacing = Math.Max(1, value);
+            _form.UpdateStyle(_labelColor, _valueColor, _itemSpacing, _innerSpacing);
             if (IsEmbedded) _form.Render();
         }
     }
@@ -196,6 +197,7 @@ public class TaskbarEmbedder
         {
             if (_innerSpacing == value) return;
             _innerSpacing = Math.Max(1, value);
+            _form.UpdateStyle(_labelColor, _valueColor, _itemSpacing, _innerSpacing);
             if (IsEmbedded) _form.Render();
         }
     }
