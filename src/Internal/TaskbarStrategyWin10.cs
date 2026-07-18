@@ -137,7 +137,8 @@ internal class TaskbarStrategyWin10 : ITaskbarStrategy
         {
             if (targetHeight > 0)
             {
-                MoveWindow(_hMin, 0, targetRelTop, rcMin.Width, targetHeight, true);
+                if (!MoveWindow(_hMin, 0, targetRelTop, rcMin.Width, targetHeight, true))
+                    System.Diagnostics.Debug.WriteLine("[Win32] MoveWindow (垂直挤占) 失败");
                 _lastSqueezedHeight = targetHeight;
                 _lastUsedHeight = originalHeight - targetHeight;
                 _lastAlignLeft = alignLeft;
@@ -189,7 +190,8 @@ internal class TaskbarStrategyWin10 : ITaskbarStrategy
         {
             if (targetWidth > 0)
             {
-                MoveWindow(_hMin, targetRelLeft, 0, targetWidth, rcMin.Height, true);
+                if (!MoveWindow(_hMin, targetRelLeft, 0, targetWidth, rcMin.Height, true))
+                    System.Diagnostics.Debug.WriteLine("[Win32] MoveWindow (水平挤占) 失败");
                 _lastSqueezedWidth = targetWidth;
                 _lastUsedWidth = originalWidth - targetWidth;
                 _lastAlignLeft = alignLeft;
@@ -219,7 +221,8 @@ internal class TaskbarStrategyWin10 : ITaskbarStrategy
             int originalRelTop = _lastAlignLeft ? currentRelTop - _lastUsedHeight : currentRelTop;
             int originalHeight = rcMin.Height + _lastUsedHeight;
             if (originalHeight > 0 && originalRelTop >= 0)
-                MoveWindow(_hMin, 0, originalRelTop, rcMin.Width, originalHeight, true);
+                if (!MoveWindow(_hMin, 0, originalRelTop, rcMin.Width, originalHeight, true))
+                    System.Diagnostics.Debug.WriteLine("[Win32] MoveWindow (恢复垂直布局) 失败");
         }
         else
         {
@@ -227,7 +230,8 @@ internal class TaskbarStrategyWin10 : ITaskbarStrategy
             int originalRelLeft = _lastAlignLeft ? currentRelLeft - _lastUsedWidth : currentRelLeft;
             int originalWidth = rcMin.Width + _lastUsedWidth;
             if (originalWidth > 0 && originalRelLeft >= 0)
-                MoveWindow(_hMin, originalRelLeft, 0, originalWidth, rcMin.Height, true);
+                if (!MoveWindow(_hMin, originalRelLeft, 0, originalWidth, rcMin.Height, true))
+                    System.Diagnostics.Debug.WriteLine("[Win32] MoveWindow (恢复水平布局) 失败");
         }
 
         _lastSqueezedWidth = -1;

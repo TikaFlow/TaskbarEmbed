@@ -64,7 +64,8 @@ internal class TaskbarWinHelper
         if (_form.IsHandleCreated)
         {
             uint colorKey = (uint)(transparentKey.R | (transparentKey.G << 8) | (transparentKey.B << 16));
-            SetLayeredWindowAttributes(_form.Handle, colorKey, 0, LWA_COLORKEY);
+            if (!SetLayeredWindowAttributes(_form.Handle, colorKey, 0, LWA_COLORKEY))
+                System.Diagnostics.Debug.WriteLine("[Win32] SetLayeredWindowAttributes 失败");
         }
 
         int exStyle = (int)(long)GetWindowLongPtr(_form.Handle, GWL_EXSTYLE);
