@@ -185,14 +185,15 @@ public class TaskbarManager : IDisposable
     {
         if (_disposed) return;
 
+        // 先 DisposeAll 再置空 _instance + _disposed，防止并发 GetOrCreate 创建新实例
+        DisposeAll();
+
         lock (_staticLock)
         {
             if (ReferenceEquals(_instance, this))
                 _instance = null;
         }
 
-        // 先 DisposeAll 再设 _disposed，避免 DisposeAll 被 _disposed 拦截后空转
-        DisposeAll();
         _instanceMutex?.ReleaseMutex();
         _instanceMutex?.Dispose();
 
