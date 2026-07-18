@@ -10,6 +10,7 @@ internal class TaskbarForm : Form
     private readonly TaskbarEmbedOptions _options;
 
     private readonly System.Windows.Forms.Timer _timer = new();
+    private readonly System.Windows.Forms.Timer _healthTimer = new(); // Explorer 重启检测（独立于刷新率）
     private readonly TaskbarWinHelper _winHelper;
     private readonly TaskbarBizHelper _bizHelper;
 
@@ -93,6 +94,15 @@ internal class TaskbarForm : Form
             _timer.Start();
         }
 
+        // 健康检查定时器：独立于刷新率，始终运行，检测 Explorer 重启并触发恢复
+        _healthTimer.Interval = 1000;
+        _healthTimer.Tick += (_, __) =>
+        {
+            if (!_bizHelper.IsTaskbarValid())
+                Render();
+        };
+        _healthTimer.Start();
+
         _tooltipHelper = new TaskbarTooltipHelper(this, (type, pos) =>
             HoverChanged?.Invoke(this, new HoverChangedEventArgs(type, pos)));
 
@@ -167,6 +177,8 @@ internal class TaskbarForm : Form
 
             _timer.Stop();
             _timer.Dispose();
+            _healthTimer.Stop();
+            _healthTimer.Dispose();
             _tooltipHelper?.Dispose();
             _renderer.Dispose();
         }
@@ -208,7 +220,11 @@ internal class TaskbarForm : Form
                 _bizHelper.FindHandles();
 
                 if (!IsDisposed && !IsHandleCreated)
+                {
                     CreateHandle();
+                    // 恢复窗口可见性（DestroyHandle 会将 Visible 设为 false）
+                    Visible = true;
+                }
 
                 _bizHelper.AttachToTaskbar();
                 _bizHelper.CheckTheme(true);
