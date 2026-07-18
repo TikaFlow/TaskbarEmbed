@@ -84,10 +84,9 @@ internal class TaskbarForm : Form
         TopMost = false;
         DoubleBuffered = true;
 
-        _bizHelper.CheckTheme(true);
+        _bizHelper.CheckTheme(true);  // 内部调用 ApplyLayeredStyle（设置透明色键 + 点击穿透）
         _bizHelper.FindHandles();
         _bizHelper.AttachToTaskbar();
-        _winHelper.ApplyLayeredStyle(_bizHelper.TransparentKey, _options.ClickThrough);
 
         if (_options.RefreshRate != RefreshRate.Manual)
         {
