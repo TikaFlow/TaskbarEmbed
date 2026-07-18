@@ -54,12 +54,6 @@ internal class TaskbarStrategyWin10 : ITaskbarStrategy
         }
     }
 
-    public void Restore()
-    {
-        if (!IsReady) return;
-        RestoreLayout();
-    }
-
     private void InitializeHandles(IntPtr hTaskbar)
     {
         _hReBar = FindWindowEx(hTaskbar, IntPtr.Zero, "ReBarWindow32", null);
@@ -204,38 +198,6 @@ internal class TaskbarStrategyWin10 : ITaskbarStrategy
 
         y = (rcBar.Height - h) / 2;
         return true;
-    }
-
-    private void RestoreLayout()
-    {
-        if (_lastSqueezedWidth == -1 && _lastSqueezedHeight == -1) return;
-        if (!GetWindowRect(_hMin, out RECT rMin) || !GetWindowRect(_hReBar, out RECT rBar)) return;
-
-        Rectangle rcMin = Rectangle.FromLTRB(rMin.left, rMin.top, rMin.right, rMin.bottom);
-        Rectangle rcBar = Rectangle.FromLTRB(rBar.left, rBar.top, rBar.right, rBar.bottom);
-        bool isVertical = rcBar.Height > rcBar.Width;
-
-        if (isVertical)
-        {
-            int currentRelTop = rcMin.Top - rcBar.Top;
-            int originalRelTop = _lastAlignLeft ? currentRelTop - _lastUsedHeight : currentRelTop;
-            int originalHeight = rcMin.Height + _lastUsedHeight;
-            if (originalHeight > 0 && originalRelTop >= 0)
-                if (!MoveWindow(_hMin, 0, originalRelTop, rcMin.Width, originalHeight, true))
-                    System.Diagnostics.Debug.WriteLine("[Win32] MoveWindow (恢复垂直布局) 失败");
-        }
-        else
-        {
-            int currentRelLeft = rcMin.Left - rcBar.Left;
-            int originalRelLeft = _lastAlignLeft ? currentRelLeft - _lastUsedWidth : currentRelLeft;
-            int originalWidth = rcMin.Width + _lastUsedWidth;
-            if (originalWidth > 0 && originalRelLeft >= 0)
-                if (!MoveWindow(_hMin, originalRelLeft, 0, originalWidth, rcMin.Height, true))
-                    System.Diagnostics.Debug.WriteLine("[Win32] MoveWindow (恢复水平布局) 失败");
-        }
-
-        _lastSqueezedWidth = -1;
-        _lastSqueezedHeight = -1;
     }
 
     private static void ApplyChildWindowStyle(IntPtr hWnd)

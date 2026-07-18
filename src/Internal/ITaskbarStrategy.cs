@@ -14,9 +14,6 @@ internal interface ITaskbarStrategy
     /// <summary>设置位置和大小</summary>
     void SetPosition(IntPtr taskbarHandle, int left, int top, int w, int h, bool alignLeft);
 
-    /// <summary>恢复任务栏原始布局（如果做过修改）</summary>
-    void Restore();
-
     /// <summary>获取期望的父窗口句柄（用于检测是否脱离）</summary>
     IntPtr GetExpectedParent(IntPtr taskbarHandle);
 

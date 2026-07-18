@@ -162,8 +162,12 @@ internal class TaskbarForm : Form
     {
         if (disposing)
         {
-            try { _winHelper?.RestoreTaskbar(); }
-            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[TaskbarForm] RestoreTaskbar 异常: {ex.Message}"); }
+            // 临时替换数据源为空，最后一次渲染让 Win10 策略归还被挤压的空间
+            var saved = _dataSource;
+            _dataSource = static () => new List<TaskbarItem>();
+            Render();
+            _dataSource = saved;
+
             _timer.Stop();
             _timer.Dispose();
             _tooltipHelper?.Dispose();

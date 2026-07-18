@@ -53,8 +53,6 @@ internal class TaskbarWinHelper
         _strategy.SetPosition(taskbarHandle, left, top, w, h, alignLeft);
     }
 
-    public void RestoreTaskbar() => _strategy.Restore();
-
     // ========== 样式 ==========
 
     public void ApplyLayeredStyle(Color transparentKey, bool clickThrough)

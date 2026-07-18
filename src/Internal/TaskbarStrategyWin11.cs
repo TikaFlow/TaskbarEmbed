@@ -53,8 +53,6 @@ internal class TaskbarStrategyWin11 : ITaskbarStrategy
         }
     }
 
-    public void Restore() { /* Win11 没有修改系统窗口，无需恢复 */ }
-
     public IntPtr GetExpectedParent(IntPtr taskbarHandle) => taskbarHandle;
 
     private static void ApplyChildWindowStyle(IntPtr hWnd)
