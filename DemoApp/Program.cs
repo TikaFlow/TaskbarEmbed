@@ -8,6 +8,7 @@ internal static class Program
 {
     private static TaskbarManager? _mgr;
     private static TaskbarEmbedder? _embed;
+    private static List<TaskbarItem>? _demoItems;
     private static SynchronizationContext? _uiCtx;
     private static bool _running = true;
     private static string _feedback = "";
@@ -114,7 +115,15 @@ internal static class Program
         try
         {
             _mgr = TaskbarManager.GetOrCreate();
-            _embed = _mgr.Create(null, GetDataItems);
+            _demoItems = GetDataItems();
+            // ── Items 用法 ①：创建时传入初始列表 ──
+            _embed = _mgr.Create(null, _demoItems);
+
+            // ── Items 用法 ②：替换整个列表（AutoRefresh=true 时自动 ReRender） ──
+            // _embed.Items = GetDataItems();
+
+            // ── Items 用法 ③：修改列表元素（下次定时器 Tick 自动生效） ──
+            // _demoItems[0].Value = "42 %";
 
             _embed.HoverChanged += OnHoverChanged;
             _embed.RightClicked += (_, _) => ShowMenu();
@@ -144,6 +153,8 @@ internal static class Program
     {
         if (_embed == null) { Feedback("尚未嵌入"); return; }
         _refreshCount++;
+        // 直接修改列表元素，定时器下次 Tick 自动读取新值
+        if (_demoItems != null) _demoItems[^2].Value = $"#{_refreshCount}";
         _embed.ReRender();
         Feedback($"已强制刷新 #{_refreshCount}");
     }
@@ -203,6 +214,8 @@ internal static class Program
     {
         _colorIndex = (_colorIndex + 1) % _colorCycle.Length;
         Feedback($"温度颜色 → {_colorCycle[_colorIndex]}");
+        // 直接修改列表元素（温度项的 ValueColor）
+        if (_demoItems != null) _demoItems[1].ValueColor = _colorCycle[_colorIndex];
         if (_embed != null && _autoRefresh) _embed.ReRender();
     }
 

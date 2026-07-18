@@ -29,7 +29,7 @@ public class TaskbarEmbedder
     internal EventHandler<HoverChangedEventArgs>? _hoverChanged;
 
     internal TaskbarEmbedder(
-        Func<List<TaskbarItem>> dataSource,
+        List<TaskbarItem>? initialItems,
         TaskbarEmbedOptions options,
         TaskbarStyle resolvedStyle,
         string resolvedKey,
@@ -44,7 +44,7 @@ public class TaskbarEmbedder
 
         Target = string.IsNullOrEmpty(resolvedKey) ? "(primary)" : resolvedKey;
 
-        _form = new Internal.TaskbarForm(dataSource, options, resolvedStyle, resolvedKey);
+        _form = new Internal.TaskbarForm(initialItems, options, resolvedStyle, resolvedKey);
 
         _form.RightClicked += (s, e) => _rightClicked?.Invoke(s, e);
         _form.DoubleClicked += (s, e) => _doubleClicked?.Invoke(s, e);
@@ -203,6 +203,19 @@ public class TaskbarEmbedder
             _innerSpacing = Math.Max(1, value);
             _form.UpdateStyle(_labelColor, _valueColor, _itemSpacing, _innerSpacing);
             if (IsEmbedded) _form.Render();
+        }
+    }
+
+    // ────────────── 数据源 ──────────────
+
+    /// <summary>当前显示的数据项列表。替换整个列表或修改列表元素都会在下次定时器渲染时生效</summary>
+    public List<TaskbarItem> Items
+    {
+        get => _form.Items;
+        set
+        {
+            _form.Items = value ?? [];
+            if (AutoRefresh) ReRender();
         }
     }
 

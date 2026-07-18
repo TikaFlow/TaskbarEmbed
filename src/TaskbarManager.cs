@@ -99,17 +99,16 @@ public class TaskbarManager : IDisposable
     /// 创建或获取指定 target 的嵌入窗口
     /// </summary>
     /// <param name="target">显示器设备名（null 或空 = 主显示器）</param>
-    /// <param name="dataSource">数据源回调</param>
+    /// <param name="initialItems">初始数据项列表（null = 空列表）</param>
     /// <param name="options">可选配置（null = 全部用内建默认）</param>
     /// <param name="style">可选样式覆盖（合并到当前 DefaultStyle 后作为 embed 初始样式）</param>
     /// <returns>TaskbarEmbedder 实例（同一 target 返回同一实例）</returns>
     public TaskbarEmbedder Create(
         string? target,
-        Func<List<TaskbarItem>> dataSource,
+        List<TaskbarItem>? initialItems,
         TaskbarEmbedOptions? options = null,
         TaskbarStyle? style = null)
     {
-        ArgumentNullException.ThrowIfNull(dataSource);
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         string key = ResolveTarget(target);
@@ -146,7 +145,7 @@ public class TaskbarManager : IDisposable
                 _embeds.Remove(key);
             }
 
-            var embedder = new TaskbarEmbedder(dataSource, resolvedOptions, resolvedStyle, key, this);
+            var embedder = new TaskbarEmbedder(initialItems, resolvedOptions, resolvedStyle, key, this);
             _embeds[key] = embedder;
             return embedder;
         }

@@ -7,14 +7,13 @@ namespace TaskbarEmbed.Internal;
 /// </summary>
 internal class TaskbarForm : Form
 {
-    private Func<List<TaskbarItem>> _dataSource;
     private readonly TaskbarEmbedOptions _options;
 
     private readonly System.Windows.Forms.Timer _timer = new();
     private readonly TaskbarWinHelper _winHelper;
     private readonly TaskbarBizHelper _bizHelper;
 
-    private List<TaskbarItem>? _items;
+    internal List<TaskbarItem> Items;
     private List<RenderedItem>? _renderedItems;
     private readonly TaskbarTooltipHelper _tooltipHelper;
     private DateTime _lastFindHandleTime = DateTime.MinValue;
@@ -59,13 +58,13 @@ internal class TaskbarForm : Form
     public bool ClickThrough => _options.ClickThrough;
 
     public TaskbarForm(
-        Func<List<TaskbarItem>> dataSource,
+        List<TaskbarItem>? initialItems,
         TaskbarEmbedOptions options,
         TaskbarStyle resolvedStyle,
         string targetDevice)
     {
-        _dataSource = dataSource;
         _options = options;
+        Items = initialItems ?? [];
 
         // 初始化样式缓存（embed 层已解析为最终值，所有字段非 null）
         _labelColor = resolvedStyle.LabelColor;
@@ -162,11 +161,9 @@ internal class TaskbarForm : Form
     {
         if (disposing)
         {
-            // 临时替换数据源为空，最后一次渲染让 Win10 策略归还被挤压的空间
-            var saved = _dataSource;
-            _dataSource = static () => new List<TaskbarItem>();
+            // 清空数据，最后一次渲染让 Win10 策略归还被挤压的空间
+            Items = [];
             Render();
-            _dataSource = saved;
 
             _timer.Stop();
             _timer.Dispose();
@@ -222,13 +219,11 @@ internal class TaskbarForm : Form
             // ── 每次渲染都检查主题（CheckTheme 内部 5s 缓存 + 无变化跳过，开销可忽略）──
             _bizHelper.CheckTheme();
 
-            // ── 获取内容 ──
-            var nextItems = _dataSource();
-            _items = nextItems ?? new List<TaskbarItem>();
+            // ── 获取内容（直接读 Items，无需回调） ──
             _bizHelper.UpdateTaskbarRect();
 
             // ── 空内容 / 垂直任务栏 → 隐藏窗口（0x0）并归还被挤压的空间 ──
-            if (_items.Count == 0 || _bizHelper.IsVertical())
+            if (Items.Count == 0 || _bizHelper.IsVertical())
             {
                 Width = 0;
                 Height = 0;
@@ -238,7 +233,7 @@ internal class TaskbarForm : Form
                 return;
             }
 
-            var hasContent = _items.Where(i =>
+            var hasContent = Items.Where(i =>
                 (i.ShowLabel && !string.IsNullOrEmpty(i.Label) && i.Label != " ")
                 || !string.IsNullOrEmpty(i.Value)).ToList();
 
