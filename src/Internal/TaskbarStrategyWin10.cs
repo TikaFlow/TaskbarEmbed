@@ -236,9 +236,9 @@ internal class TaskbarStrategyWin10 : ITaskbarStrategy
 
     private static void ApplyChildWindowStyle(IntPtr hWnd)
     {
-        int style = GetWindowLong(hWnd, GWL_STYLE);
+        int style = (int)(long)GetWindowLongPtr(hWnd, GWL_STYLE);
         style &= (int)~0x80000000;
         style |= WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS;
-        SetWindowLong(hWnd, GWL_STYLE, style);
+        SetWindowLongPtr(hWnd, GWL_STYLE, (IntPtr)style);
     }
 }

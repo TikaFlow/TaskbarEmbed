@@ -25,8 +25,11 @@ internal static class NativeMethods
 
     [DllImport("user32.dll")] public static extern IntPtr FindWindow(string cls, string? name);
     [DllImport("user32.dll")] public static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string? name);
-    [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr hWnd, int idx);
-    [DllImport("user32.dll")] public static extern int SetWindowLong(IntPtr hWnd, int idx, int value);
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtr")]
+    public static extern IntPtr GetWindowLongPtr(IntPtr hWnd, int nIndex);
+
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtr")]
+    public static extern IntPtr SetWindowLongPtr(IntPtr hWnd, int nIndex, IntPtr dwNewLong);
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
     [DllImport("user32.dll")] public static extern bool ScreenToClient(IntPtr hWnd, ref POINT pt);
     [DllImport("user32.dll")] public static extern IntPtr SetParent(IntPtr child, IntPtr parent);

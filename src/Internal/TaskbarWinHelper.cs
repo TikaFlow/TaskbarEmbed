@@ -67,12 +67,12 @@ internal class TaskbarWinHelper
             SetLayeredWindowAttributes(_form.Handle, colorKey, 0, LWA_COLORKEY);
         }
 
-        int exStyle = GetWindowLong(_form.Handle, GWL_EXSTYLE);
+        int exStyle = (int)(long)GetWindowLongPtr(_form.Handle, GWL_EXSTYLE);
         if (clickThrough)
             exStyle |= WS_EX_TRANSPARENT;
         else
             exStyle &= ~WS_EX_TRANSPARENT;
-        SetWindowLong(_form.Handle, GWL_EXSTYLE, exStyle);
+        SetWindowLongPtr(_form.Handle, GWL_EXSTYLE, (IntPtr)exStyle);
 
         _form.Invalidate();
     }
