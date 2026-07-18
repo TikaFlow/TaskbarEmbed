@@ -7,7 +7,7 @@ namespace TaskbarEmbed.Internal;
 /// </summary>
 internal class TaskbarForm : Form
 {
-    private readonly Func<List<TaskbarItem>> _dataSource;
+    private Func<List<TaskbarItem>> _dataSource;
     private readonly TaskbarEmbedOptions _options;
 
     private readonly System.Windows.Forms.Timer _timer = new();
