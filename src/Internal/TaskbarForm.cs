@@ -18,7 +18,6 @@ internal class TaskbarForm : Form
     private List<RenderedItem>? _renderedItems;
     private readonly TaskbarTooltipHelper _tooltipHelper;
     private DateTime _lastFindHandleTime = DateTime.MinValue;
-    private long _lastRenderCount;
 
     // ─── 样式缓存（embed 层已解析为最终值，所有字段非 null）───
     private string _labelColor = "auto";
@@ -216,16 +215,8 @@ internal class TaskbarForm : Form
                 _lastFindHandleTime = DateTime.Now;
             }
 
-            // ── 每轮刷新按 TickCount64 驱动的 renderCount 检测主题（Manual 模式跳过）──
-            if (_options.RefreshRate != RefreshRate.Manual)
-            {
-                long renderCount = Environment.TickCount64 / (int)_options.RefreshRate;
-                if (renderCount != _lastRenderCount)
-                {
-                    _lastRenderCount = renderCount;
-                    _bizHelper.CheckTheme();
-                }
-            }
+            // ── 每次渲染都检查主题（CheckTheme 内部 5s 缓存 + 无变化跳过，开销可忽略）──
+            _bizHelper.CheckTheme();
 
             // ── 获取内容 ──
             var nextItems = _dataSource();
