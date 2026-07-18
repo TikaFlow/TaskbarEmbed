@@ -19,7 +19,7 @@ public class TaskbarEmbedder
     // ─── 样式字段 ───
 
     private string _labelColor = "auto";
-    private string? _valueColor;
+    private string _valueColor = "auto";
     private int _itemSpacing = 6;
     private int _innerSpacing = 6;
 
@@ -56,7 +56,7 @@ public class TaskbarEmbedder
     /// <summary>用 TaskbarStyle 批量更新样式字段（全量覆盖，不合并）</summary>
     private void ApplyStyle(TaskbarStyle style)
     {
-        _labelColor = style.LabelColor ?? "auto";
+        _labelColor = style.LabelColor;
         _valueColor = style.ValueColor;
         _itemSpacing = style.ItemSpacing ?? 6;
         _innerSpacing = style.InnerSpacing ?? 6;
@@ -140,7 +140,7 @@ public class TaskbarEmbedder
 
     // ────────────── 样式属性（读写，反映到下次渲染） ──────────────
 
-    /// <summary>标签文字色 — "auto"、色名 或 #hex；"auto" = 跟随主题</summary>
+    /// <summary>标签文字色 — "auto"=跟随主题、色名 或 #hex；null 转为 "auto"（embed 层不保留 null）</summary>
     public string LabelColor
     {
         get => _labelColor;
@@ -152,13 +152,13 @@ public class TaskbarEmbedder
         }
     }
 
-    /// <summary>数值文字色 — "auto"、色名 或 #hex；null 或 "auto" = 跟随 LabelColor</summary>
-    public string? ValueColor
+    /// <summary>数值文字色 — "auto"=跟随主题、色名 或 #hex；null 转为 "auto"（embed 层不保留 null，与 LabelColor 同级）</summary>
+    public string ValueColor
     {
         get => _valueColor;
         set
         {
-            _valueColor = value;
+            _valueColor = value ?? "auto";
             _form?.UpdateStyle(_labelColor, _valueColor, _itemSpacing, _innerSpacing);
             if (AutoRefresh) ReRender();
         }

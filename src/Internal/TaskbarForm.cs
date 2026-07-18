@@ -20,9 +20,9 @@ internal class TaskbarForm : Form
     private DateTime _lastFindHandleTime = DateTime.MinValue;
     private long _lastRenderCount;
 
-    // ─── 样式缓存 ───
+    // ─── 样式缓存（embed 层已解析为最终值，所有字段非 null）───
     private string _labelColor = "auto";
-    private string? _valueColor;
+    private string _valueColor = "auto";
     private int _itemSpacing = 6;
     private int _innerSpacing = 6;
 
@@ -68,8 +68,8 @@ internal class TaskbarForm : Form
         _dataSource = dataSource;
         _options = options;
 
-        // 初始化样式缓存
-        _labelColor = resolvedStyle.LabelColor ?? "auto";
+        // 初始化样式缓存（embed 层已解析为最终值，所有字段非 null）
+        _labelColor = resolvedStyle.LabelColor;
         _valueColor = resolvedStyle.ValueColor;
         _itemSpacing = resolvedStyle.ItemSpacing ?? 6;
         _innerSpacing = resolvedStyle.InnerSpacing ?? 6;
@@ -112,7 +112,7 @@ internal class TaskbarForm : Form
     }
 
     /// <summary>更新样式值并反映到渲染（颜色变化时调用）</summary>
-    internal void UpdateStyle(string labelColor, string? valueColor, int itemSpacing, int innerSpacing)
+    internal void UpdateStyle(string labelColor, string valueColor, int itemSpacing, int innerSpacing)
     {
         _labelColor = labelColor;
         _valueColor = valueColor;

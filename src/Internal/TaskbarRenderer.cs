@@ -14,9 +14,10 @@ internal sealed class TaskbarRenderer : IDisposable
 
     private Font? _cachedFont;
 
-    // embed 层解析后的样式值（每次渲染时用于 per-item 继承）
+    // embed 层解析后的样式值（每次渲染时用于 per-item 继承，所有字段非 null）
+    // null 已在 embed 边界转为 "auto" = 跟随主题（继承链止于 embed，不穿透回 mgr）
     private string _embedLabelColor = "auto";
-    private string? _embedValueColor;  // null = 跟随 label
+    private string _embedValueColor = "auto";
 
     /// <summary>根据字体配置获取 Font 对象（无状态工具方法，供布局引擎测量使用）</summary>
     public static Font GetFont(string family, float size, bool bold)
@@ -29,10 +30,10 @@ internal sealed class TaskbarRenderer : IDisposable
     /// <summary>
     /// 设置 embed 层解析后的样式字串（每次渲染时被 per-item 继承）
     /// </summary>
-    public void SetEmbedColors(string labelColor, string? valueColor)
+    public void SetEmbedColors(string labelColor, string valueColor)
     {
         _embedLabelColor = string.IsNullOrEmpty(labelColor) ? "auto" : labelColor;
-        _embedValueColor = valueColor;  // null = follow label
+        _embedValueColor = string.IsNullOrEmpty(valueColor) ? "auto" : valueColor;
     }
 
     /// <summary>
@@ -81,7 +82,7 @@ internal sealed class TaskbarRenderer : IDisposable
         string label = showLabel ? item.Label! : "";
         string value = item.Value ?? "";
 
-        // ── 标签色：item -> embed -> 主题 ──
+        // ── 标签色：item(null=继承) → embed → 主题 ──
         Color labelColor;
         string effectiveLabel = item.LabelColor ?? _embedLabelColor;
         if (string.IsNullOrEmpty(effectiveLabel) || effectiveLabel == "auto")
@@ -89,16 +90,16 @@ internal sealed class TaskbarRenderer : IDisposable
         else
             labelColor = ColorHelper.Resolve(effectiveLabel, isLightTheme) ?? themeLabel;
 
-        // ── 数值色：item -> embed -> 标签色（-> 主题）──
+        // ── 数值色：item(null=继承) → embed → 主题 ──
         Color valueColor;
-        string effectiveValue = (item.ValueColor ?? _embedValueColor) ?? "";
+        string effectiveValue = item.ValueColor ?? _embedValueColor;
         if (string.IsNullOrEmpty(effectiveValue) || effectiveValue == "auto")
         {
-            valueColor = labelColor;  // 跟随标签色（标签色已解析到主题或自定义）
+            valueColor = themeLabel;  // 跟随主题（与标签色同级，不跟随对方的自定义色）
         }
         else
         {
-            valueColor = ColorHelper.Resolve(effectiveValue, isLightTheme) ?? labelColor;
+            valueColor = ColorHelper.Resolve(effectiveValue, isLightTheme) ?? themeLabel;
         }
 
         var rc = item.Bounds;

@@ -12,12 +12,12 @@ public class TaskbarItem
     public string? Value { get; set; }
 
     /// <summary>
-    /// 标签文字色 — "auto"、色名（红/橙/黄/绿/青/蓝/紫/黑/白）或 #hex；null = 继承 embed 的 LabelColor
+    /// 标签文字色 — "auto"=跟随主题、色名（红/橙/黄/绿/青/蓝/紫/黑/白）或 #hex；null = 继承 embed 的 LabelColor
     /// </summary>
     public string? LabelColor { get; set; }
 
     /// <summary>
-    /// 数值文字色 — "auto"、色名（红/橙/黄/绿/青/蓝/紫/黑/白）或 #hex；null = 继承 embed 的 ValueColor
+    /// 数值文字色 — "auto"=跟随主题、色名（红/橙/黄/绿/青/蓝/紫/黑/白）或 #hex；null = 继承 embed 的 ValueColor
     /// </summary>
     public string? ValueColor { get; set; }
 
@@ -35,11 +35,23 @@ public class TaskbarItem
 /// </summary>
 public class TaskbarStyle
 {
-    /// <summary>标签文字色 — "auto"、色名 或 #hex；null = "auto" = 跟随主题（浅色=黑，深色=白）</summary>
-    public string? LabelColor { get; set; }
+    private string _labelColor = "auto";
 
-    /// <summary>数值文字色 — "auto"、色名 或 #hex；null = 跟随 LabelColor</summary>
-    public string? ValueColor { get; set; }
+    /// <summary>标签文字色 — "auto"=跟随主题、色名 或 #hex；null 转为 "auto"（管理器层不保留 null）</summary>
+    public string LabelColor
+    {
+        get => _labelColor;
+        set => _labelColor = value ?? "auto";
+    }
+
+    private string _valueColor = "auto";
+
+    /// <summary>数值文字色 — "auto"=跟随主题、色名 或 #hex；null 转为 "auto"（管理器层不保留 null）</summary>
+    public string ValueColor
+    {
+        get => _valueColor;
+        set => _valueColor = value ?? "auto";
+    }
 
     /// <summary>项间距（px，含管道符 `|` 空间）；null = 6</summary>
     public int? ItemSpacing { get; set; }

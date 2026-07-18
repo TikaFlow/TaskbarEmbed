@@ -32,7 +32,7 @@ public class TaskbarManager : IDisposable
     private static readonly TaskbarStyle _builtinDefaults = new()
     {
         LabelColor = "auto",
-        ValueColor = null,
+        ValueColor = "auto",
         ItemSpacing = 6,
         InnerSpacing = 6,
     };
@@ -43,7 +43,7 @@ public class TaskbarManager : IDisposable
         _defaultStyle = MergeStyle(style);
     }
 
-    /// <summary>将 overlay 合并到内置硬编码默认，返回全量样式（所有值非 null）</summary>
+    /// <summary>将 overlay 合并到内置硬编码默认，返回全量样式（所有字段均非 null，继承链止于此处）</summary>
     private static TaskbarStyle MergeStyle(TaskbarStyle? overlay)
     {
         var b = _builtinDefaults;

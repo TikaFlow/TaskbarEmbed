@@ -120,8 +120,8 @@ var mgr = TaskbarManager.GetOrCreate();
 ```csharp
 // 视觉样式（三层继承：Manager → Create(style?) → Item 属性）
 TaskbarStyle {
-    string? LabelColor,     // 标签色 — null = "auto" = 主题黑白
-    string? ValueColor,     // 数值色 — null = 跟随 LabelColor
+    string  LabelColor,     // 标签色 — null 转为 "auto"（管理器层不留 null）
+    string  ValueColor,     // 数值色 — null 转为 "auto"（管理器层不留 null）
     int?    ItemSpacing,    // 项间距 — null = 6
     int?    InnerSpacing,   // 标签-值间距 — null = 6
 }
@@ -154,10 +154,12 @@ TaskbarEmbedOptions {
 
 ```
 item.LabelColor → embed.LabelColor → "auto" → 主题黑/白
-item.ValueColor → embed.ValueColor → embed.LabelColor → 主题黑/白
+item.ValueColor → embed.ValueColor → "auto" → 主题黑/白
 ```
 
-`"auto"` 或 `null` = 跟随主题（浅色深灰、深色近白）。无效色名自动降级到主题色。
+- `null` = 继承上层 item → embed（mgr 和 embed 层不保留 null，创建时已固化为 "auto"）
+- `"auto"` = 停止继承，直接跟随主题（浅色深灰、深色近白）
+- 无效色名自动降级到主题色
 
 ### 颜色系统
 
