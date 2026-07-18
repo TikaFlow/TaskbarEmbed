@@ -72,7 +72,7 @@ public class TaskbarEmbedder
     public bool IsEmbedded => !_disposed && !_form.IsDisposed;
 
     /// <summary>嵌入窗体的窗口句柄（用于弹窗等场景）</summary>
-    public IntPtr WindowHandle => _form?.IsDisposed == false ? _form.Handle : IntPtr.Zero;
+    public IntPtr WindowHandle => _form.IsDisposed ? IntPtr.Zero : _form.Handle;
 
     // ────────────── 配置属性（读写） ──────────────
 
