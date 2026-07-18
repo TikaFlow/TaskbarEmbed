@@ -220,24 +220,25 @@ internal class TaskbarForm : Form
 
             // ── 获取内容 ──
             var nextItems = _dataSource();
-            if (nextItems == null || nextItems.Count == 0) return;
-
-            _items = nextItems;
+            _items = nextItems ?? new List<TaskbarItem>();
             _bizHelper.UpdateTaskbarRect();
+
+            // ── 空内容 / 垂直任务栏 → 隐藏窗口（0x0）并归还被挤压的空间 ──
+            if (_items.Count == 0 || _bizHelper.IsVertical())
+            {
+                Width = 0;
+                Height = 0;
+                _renderedItems = null;
+                _bizHelper.UpdatePlacement(0, _options.AlignLeft && _bizHelper.CanAlignLeft);
+                Invalidate();
+                return;
+            }
 
             var hasContent = _items.Where(i =>
                 (i.ShowLabel && !string.IsNullOrEmpty(i.Label) && i.Label != " ")
                 || !string.IsNullOrEmpty(i.Value)).ToList();
 
-            // ── 布局计算 ──
-            if (_bizHelper.IsVertical())
-            {
-                Width = 0;
-                Height = 0;
-                _renderedItems = null;
-                return;
-            }
-            else
+            // ── 布局计算（水平任务栏 + 有内容） ──
             {
                 // 构造字体配置（字体硬编码，间距来自样式）
                 var fontConfig = new TaskbarFontConfig
