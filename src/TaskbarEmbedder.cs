@@ -158,8 +158,10 @@ public class TaskbarEmbedder
         get => _labelColor;
         set
         {
-            _labelColor = value ?? "auto";
-            _form?.UpdateStyle(_labelColor, _valueColor, _itemSpacing, _innerSpacing);
+            string newValue = value ?? "auto";
+            if (_labelColor == newValue) return;
+            _labelColor = newValue;
+            _form.UpdateStyle(_labelColor, _valueColor, _itemSpacing, _innerSpacing);
             if (AutoRefresh) ReRender();
         }
     }
@@ -170,8 +172,10 @@ public class TaskbarEmbedder
         get => _valueColor;
         set
         {
-            _valueColor = value ?? "auto";
-            _form?.UpdateStyle(_labelColor, _valueColor, _itemSpacing, _innerSpacing);
+            string newValue = value ?? "auto";
+            if (_valueColor == newValue) return;
+            _valueColor = newValue;
+            _form.UpdateStyle(_labelColor, _valueColor, _itemSpacing, _innerSpacing);
             if (AutoRefresh) ReRender();
         }
     }
