@@ -95,20 +95,25 @@ internal class HorizontalLayout
         return _isLarge ? baseGap + 2 : baseGap;
     }
 
-    // 管道符 `|` 宽度缓存（字体决定的全局常量，两种尺寸：常规/大字；跨 embed 共享）
+    // 管道符 `|` 宽度缓存（两种尺寸：常规/大字；跨 embed 共享，5s TTL）
     private static int? _pipeWidthNormal;
     private static int? _pipeWidthLarge;
+    private static DateTime _lastPipeFetch = DateTime.MinValue;
 
-    /// <summary>测量管道符 `|` 的宽度（按字体尺寸缓存，全局共享）</summary>
+    /// <summary>测量管道符 `|` 的宽度（按字体尺寸缓存，5s TTL）</summary>
     private static int MeasurePipeWidth(Font font, bool isLarge)
     {
-        if (isLarge)
+        if (_lastPipeFetch != DateTime.MinValue && (DateTime.Now - _lastPipeFetch).TotalSeconds < 5)
         {
-            _pipeWidthLarge ??= TextRenderer.MeasureText("|", font, Size.Empty, TextFormatFlags.NoPadding).Width;
-            return _pipeWidthLarge.Value;
+            if (isLarge && _pipeWidthLarge.HasValue) return _pipeWidthLarge.Value;
+            if (!isLarge && _pipeWidthNormal.HasValue) return _pipeWidthNormal.Value;
         }
-        _pipeWidthNormal ??= TextRenderer.MeasureText("|", font, Size.Empty, TextFormatFlags.NoPadding).Width;
-        return _pipeWidthNormal.Value;
+
+        int w = TextRenderer.MeasureText("|", font, Size.Empty, TextFormatFlags.NoPadding).Width;
+        if (isLarge) _pipeWidthLarge = w;
+        else _pipeWidthNormal = w;
+        _lastPipeFetch = DateTime.Now;
+        return w;
     }
 
     /// <summary>
