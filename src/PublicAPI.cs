@@ -78,8 +78,8 @@ public enum RefreshRate
     /// <summary>极慢（5000ms）</summary>
     UltraSlow = 5000,
 
-    /// <summary>手动——不自动刷新，仅在创建时和调用 ReRender() 时刷新</summary>
-    Manual = 0,
+    /// <summary>手动——不自动刷新，仅在创建时和调用 ReRender() 时刷新；定时器仍以 2345ms 间隔检测 Explorer 重启</summary>
+    Manual = 2345,
 }
 
 /// <summary>显示模式：单行（所有项排在一行） / 双行</summary>

@@ -9,8 +9,7 @@ internal class TaskbarForm : Form
 {
     private readonly TaskbarEmbedOptions _options;
 
-    private readonly System.Windows.Forms.Timer _timer = new();
-    private readonly System.Windows.Forms.Timer _healthTimer = new(); // Explorer 重启检测（独立于刷新率）
+    private readonly System.Windows.Forms.Timer _timer = new(); // 统一定时器：自动模式定时刷新，Manual 模式仅 Explorer 重启时恢复
     private readonly TaskbarWinHelper _winHelper;
     private readonly TaskbarBizHelper _bizHelper;
 
@@ -87,21 +86,17 @@ internal class TaskbarForm : Form
         _bizHelper.FindHandles();
         _bizHelper.AttachToTaskbar();
 
-        if (_options.RefreshRate != RefreshRate.Manual)
+        // 统一定时器：自动模式按 RefreshRate 刷新，Manual 模式以固定间隔检测 Explorer 重启
+        _timer.Interval = (int)_options.RefreshRate;
+        _timer.Tick += (_, __) =>
         {
-            _timer.Interval = (int)_options.RefreshRate;
-            _timer.Tick += (_, __) => Render();
-            _timer.Start();
-        }
+            // Manual 模式且句柄有效 → 跳过（仅 Explorer 重启时恢复）
+            if (_options.RefreshRate == RefreshRate.Manual && _bizHelper.IsTaskbarValid())
+                return;
 
-        // 健康检查定时器：独立于刷新率，始终运行，检测 Explorer 重启并触发恢复
-        _healthTimer.Interval = 1000;
-        _healthTimer.Tick += (_, __) =>
-        {
-            if (!_bizHelper.IsTaskbarValid())
-                Render();
+            Render();
         };
-        _healthTimer.Start();
+        _timer.Start();
 
         _tooltipHelper = new TaskbarTooltipHelper(this, (type, pos) =>
             HoverChanged?.Invoke(this, new HoverChangedEventArgs(type, pos)));
@@ -154,17 +149,9 @@ internal class TaskbarForm : Form
     public void ApplyRefreshRate(RefreshRate rate)
     {
         _options.RefreshRate = rate;
-
-        if (rate == RefreshRate.Manual)
-        {
-            _timer.Stop();
-        }
-        else
-        {
-            _timer.Stop();
-            _timer.Interval = (int)rate;
-            _timer.Start();
-        }
+        _timer.Stop();
+        _timer.Interval = (int)rate;
+        _timer.Start();
     }
 
     protected override void Dispose(bool disposing)
@@ -177,8 +164,6 @@ internal class TaskbarForm : Form
 
             _timer.Stop();
             _timer.Dispose();
-            _healthTimer.Stop();
-            _healthTimer.Dispose();
             _tooltipHelper?.Dispose();
             _renderer.Dispose();
         }
